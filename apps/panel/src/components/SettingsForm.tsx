@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  getPath,
+  setPath,
+  type PriceRule,
+  type SettingField,
+  type WidgetManifest,
+} from '@obs-widgets/core';
+import { Button, Card, ColorField, Field, RangeField, Select, Switch, TextArea, TextInput } from './ui';
+import { ScheduleEditor } from './ScheduleEditor';
+
+const GROUP_TITLES: Record<string, string> = {
+  timer: 'Таймер',
+  price: 'Цена и расписание',
+  goal: 'Полоска донатов',
+  appearance: 'Оформление',
+  messages: 'Сообщения',
+  sources: 'Источники',
+};
+
+const GROUP_ORDER = ['timer', 'price', 'goal', 'appearance', 'messages', 'sources'];
+
+export function SettingsForm({
+  manifest,
+  config,
+  saving,
+  onSave,
+}: {
+  manifest: WidgetManifest;
+  config: Record<string, unknown>;
+  saving: boolean;
+  onSave: (config: Record<string, unknown>) => void | Promise<void>;
+}) {
+  const [draft, setDraft] = useState<Record<string, unknown>>(() => structuredClone(config));
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    setDraft(structuredClone(config));
+    setDirty(false);
+  }, [config]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, SettingField[]>();
+    for (const field of manifest.settings) {
+      const group = field.key.split('.')[0] ?? 'other';
+      const list = map.get(group) ?? [];
+      list.push(field);
+      map.set(group, list);
+    }
+    return [...map.entries()].sort(
+      ([a], [b]) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99),
+    );
+  }, [manifest.settings]);
+
+  const setValue = (path: string, value: unknown) => {
+    setDraft((current) => {
+      const next = structuredClone(current);
+      setPath(next, path, value);
+      return next;
+    });
+    setDirty(true);
+  };
+
+  const renderField = (field: SettingField) => {
+    const value = getPath(draft, field.key);
+
+    switch (field.type) {
+      case 'number':
+        return (
+          <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
+            <TextInput
+              id={field.key}
+              type="number"
+              min={field.min}
+              max={field.max}
+              step={field.step}
+              value={Number(value ?? field.default)}
+              onChange={(event) => setValue(field.key, Number(event.target.value))}
+            />
+          </Field>
+        );
+      case 'text':
+        return (
+          <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
+            <TextInput
+              id={field.key}
+              value={String(value ?? field.default)}
+              placeholder={field.placeholder}
+              onChange={(event) => setValue(field.key, event.target.value)}
+            />
+          </Field>
+        );
+      case 'textarea':
+        return (
+          <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
+            <TextArea
+              id={field.key}
+              rows={field.rows ?? 3}
+              value={String(value ?? field.default)}
+              placeholder={field.placeholder}
+              onChange={(event) => setValue(field.key, event.target.value)}
+            />
+          </Field>
+        );
+      case 'select':
+        return (
+          <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
+            <Select
+              id={field.key}
+              value={String(value ?? field.default)}
+              onChange={(event) => setValue(field.key, event.target.value)}
+            >
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        );
+      case 'toggle':
+        return (
+          <div key={field.key} className="field field-toggle">
+            <Switch
+              label={field.label}
+              help={field.help}
+              checked={value === undefined ? field.default : Boolean(value)}
+              onChange={(next) => setValue(field.key, next)}
+            />
+          </div>
+        );
+      case 'range':
+        return (
+          <RangeField
+            key={field.key}
+            label={field.label}
+            help={field.help}
+            min={field.min}
+            max={field.max}
+            step={field.step}
+            value={Number(value ?? field.default)}
+            onChange={(next) => setValue(field.key, next)}
+          />
+        );
+      case 'color':
+        return (
+          <ColorField
+            key={field.key}
+            label={field.label}
+            help={field.help}
+            value={String(value ?? field.default)}
+            onChange={(next) => setValue(field.key, next)}
+          />
+        );
+      case 'schedule':
+        return (
+          <div key={field.key} className="field field-wide">
+            <span className="field-label">{field.label}</span>
+            <ScheduleEditor
+              value={((value as PriceRule[] | undefined) ?? field.default) as PriceRule[]}
+              onChange={(rules) => setValue(field.key, rules)}
+            />
+            {field.help ? <p className="field-help">{field.help}</p> : null}
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <form
+      className="settings-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(draft);
+      }}
+    >
+      <div className="settings-stack">
+        {groups.map(([group, fields]) => (
+          <Card key={group}>
+            <h2 className="card-title">{GROUP_TITLES[group] ?? group}</h2>
+            <div className="form-grid">{fields.map(renderField)}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="form-actions">
+        <span className={`save-hint ${dirty ? 'visible' : ''}`}>
+          {dirty ? 'Есть несохранённые изменения' : 'Всё сохранено'}
+        </span>
+        <Button type="submit" variant="primary" loading={saving} disabled={!dirty}>
+          Сохранить
+        </Button>
+      </div>
+    </form>
+  );
+}

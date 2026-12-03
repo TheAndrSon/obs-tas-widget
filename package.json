@@ -1,0 +1,29 @@
+{
+  "name": "obs-widgets",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,panel,widgets -c blue,magenta,green \"npm run dev -w apps/server\" \"npm run dev -w apps/panel\" \"npm run dev:widgets\"",
+    "dev:widgets": "vite build --config vite.widgets.config.ts --watch",
+    "build": "npm run build:widgets && npm run build -w apps/panel",
+    "build:widgets": "vite build --config vite.widgets.config.ts",
+    "typecheck": "npm run typecheck -w packages/core && npm run typecheck -w apps/server && npm run typecheck -w apps/panel",
+    "test": "vitest run",
+    "start": "npm run start -w apps/server"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
+  }
+}

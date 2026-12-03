@@ -1,0 +1,313 @@
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import {
+  getPath,
+  type DonationFilters,
+  type WidgetManifest,
+  type WidgetRecord,
+} from '@obs-widgets/core';
+import { BASE_URL, LOCAL_USER_ID, PUBLIC_DIR } from './config.js';
+import type { RealtimeHub } from './realtime.js';
+import type { RuntimeRegistry } from './runtime/registry.js';
+import type { JsonStore } from './store.js';
+
+type Deps = {
+  store: JsonStore;
+  manifests: Map<string, WidgetManifest>;
+  runtimes: RuntimeRegistry;
+  hub: RealtimeHub;
+};
+
+function numberParam(value: unknown): number | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function widgetView(widget: WidgetRecord, deps: Deps) {
+  const runtime = deps.runtimes.get(widget.id);
+  return {
+    id: widget.id,
+    type: widget.type,
+    name: widget.name,
+    enabled: widget.enabled,
+    publicToken: widget.publicToken,
+    url: `${BASE_URL}/w/${widget.publicToken}`,
+    createdAt: widget.createdAt,
+    updatedAt: widget.updatedAt,
+    state: runtime?.publicState() ?? null,
+  };
+}
+
+export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<void> {
+  const { store, manifests, runtimes, hub } = deps;
+
+  app.get('/api/health', async () => ({ ok: true, ts: new Date().toISOString() }));
+
+  app.get('/api/me', async () => ({
+    id: LOCAL_USER_ID,
+    displayName: 'Локальный',
+    role: 'admin',
+    plan: 'invite',
+    mode: 'local',
+    baseUrl: BASE_URL,
+  }));
+
+  app.get('/api/catalog', async () => [...manifests.values()]);
+
+  app.get('/api/widgets', async () =>
+    store.listWidgets(LOCAL_USER_ID).map((widget) => widgetView(widget, deps)),
+  );
+
+  app.post('/api/widgets', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = (request.body ?? {}) as { type?: string; name?: string };
+    const type = body.type;
+    if (!type || !manifests.has(type)) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Неизвестный тип виджета' } });
+    }
+    const manifest = manifests.get(type)!;
+    const config = defaultsConfig(manifest);
+    const widget = store.createWidget({
+      userId: LOCAL_USER_ID,
+      type,
+      name: body.name?.trim() || manifest.name,
+      config,
+      state: initialState(config),
+    });
+    runtimes.ensure(widget);
+    await store.persist();
+    return reply.code(201).send(widgetView(widget, deps));
+  });
+
+  app.get('/api/widgets/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    const runtime = runtimes.ensure(widget);
+    return {
+      ...widgetView(widget, deps),
+      manifest: manifests.get(widget.type),
+      config: runtime?.safeConfig() ?? widget.config,
+    };
+  });
+
+  app.patch('/api/widgets/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    const body = (request.body ?? {}) as {
+      name?: string;
+      enabled?: boolean;
+      config?: Record<string, unknown>;
+    };
+    if (typeof body.name === 'string' && body.name.trim()) {
+      store.updateWidget(id, { name: body.name.trim() });
+    }
+    if (typeof body.enabled === 'boolean') {
+      store.updateWidget(id, { enabled: body.enabled });
+    }
+    if (body.config && typeof body.config === 'object') {
+      const runtime = runtimes.ensure(widget);
+      if (runtime) {
+        const state = await runtime.updateConfig(body.config);
+        return { ...widgetView(store.getWidget(id)!, deps), state };
+      }
+      store.updateWidget(id, { config: body.config });
+    }
+    return widgetView(store.getWidget(id)!, deps);
+  });
+
+  app.delete('/api/widgets/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    if (!store.getWidget(id)) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    }
+    runtimes.remove(id);
+    store.deleteWidget(id);
+    await store.persist();
+    return { ok: true };
+  });
+
+  app.post('/api/widgets/:id/rotate-token', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const widget = store.updateWidget(id, { publicToken: randomBytes(32).toString('base64url') });
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    await store.persist();
+    return widgetView(widget, deps);
+  });
+
+  app.post('/api/widgets/:id/actions/:action', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id, action } = request.params as { id: string; action: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    const runtime = runtimes.ensure(widget);
+    if (!runtime) return reply.code(409).send({ ok: false, error: { code: 'CONFLICT', message: 'Виджет не поддерживается' } });
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const result = await runtime.applyAction(action, body);
+    return reply.code(result.ok ? 200 : 400).send(result);
+  });
+
+  app.get('/api/widgets/:id/donations', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    if (!store.getWidget(id)) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    }
+    const query = request.query as Record<string, string | undefined>;
+    const filters: DonationFilters = {
+      q: query.q,
+      from: query.from,
+      to: query.to,
+      period: query.period as DonationFilters['period'],
+      weekday: numberParam(query.weekday),
+      month: numberParam(query.month),
+      min: numberParam(query.min),
+      max: numberParam(query.max),
+      sort: query.sort as DonationFilters['sort'],
+      limit: numberParam(query.limit),
+      offset: numberParam(query.offset),
+    };
+    return store.listDonations(id, filters);
+  });
+
+  app.post('/api/widgets/:id/donations/:donationId/replay', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id, donationId } = request.params as { id: string; donationId: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    const runtime = runtimes.ensure(widget);
+    if (!runtime) return reply.code(409).send({ ok: false, error: { code: 'CONFLICT', message: 'Виджет не поддерживается' } });
+    const result = await runtime.replay(donationId);
+    return reply.code(result.ok ? 200 : 404).send(result);
+  });
+
+  app.get('/api/widgets/:id/events', async (request: FastifyRequest) => {
+    const { id } = request.params as { id: string };
+    const query = request.query as { limit?: string };
+    return store.listEvents(id, numberParam(query.limit) ?? 50);
+  });
+
+  // ------------------------------------------------------------- widget public
+
+  app.get('/w/:token', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { token } = request.params as { token: string };
+    const widget = store.findWidgetByToken(token);
+    if (!widget) return reply.code(404).type('text/plain').send('Виджет не найден');
+    try {
+      const html = await readFile(path.join(PUBLIC_DIR, 'widgets', widget.type, 'index.html'), 'utf8');
+      return reply.type('text/html').send(html);
+    } catch {
+      return reply
+        .code(503)
+        .type('text/plain')
+        .send('Виджет ещё не собран. Запустите npm run build:widgets или npm run dev.');
+    }
+  });
+
+  app.get('/w/:token/config', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { token } = request.params as { token: string };
+    const widget = store.findWidgetByToken(token);
+    if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
+    const runtime = runtimes.ensure(widget);
+    return {
+      manifest: manifests.get(widget.type),
+      config: runtime?.safeConfig() ?? widget.config,
+      state: runtime?.publicState() ?? null,
+    };
+  });
+
+  app.get('/w/:token/ws', { websocket: true }, (socket, request) => {
+    const { token } = request.params as { token: string };
+    const widget = store.findWidgetByToken(token);
+    if (!widget) {
+      socket.close(1008, 'not found');
+      return;
+    }
+    const runtime = runtimes.ensure(widget);
+    if (!runtime) {
+      socket.close(1011, 'unsupported');
+      return;
+    }
+    hub.add(widget.id, socket);
+    hub.send(socket, 'hello', {
+      manifest: runtime.manifestInfo,
+      config: runtime.safeConfig(),
+      state: runtime.publicState(),
+    });
+
+    socket.on('message', (raw) => {
+      try {
+        const message = JSON.parse(raw.toString()) as { type?: string };
+        if (message.type === 'ping') hub.send(socket, 'pong', {});
+      } catch {
+        // игнорируем мусор
+      }
+    });
+    socket.on('close', () => hub.remove(widget.id, socket));
+  });
+
+  // ------------------------------------------------------------- generic webhook
+
+  app.post('/webhook/:secret', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { secret } = request.params as { secret: string };
+    const widget = store
+      .listWidgets(LOCAL_USER_ID)
+      .find((item) => getPath(item.config, 'sources.webhookSecret') === secret);
+    if (!widget) return reply.code(403).send({ ok: false, error: { code: 'FORBIDDEN', message: 'Неверный секрет' } });
+
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const amount = Number(body.amount ?? body.sum ?? body.price ?? 0);
+    const externalId = String(body.id ?? body.donation_id ?? `wh-${Date.now()}-${randomBytes(4).toString('hex')}`);
+    const runtime = runtimes.ensure(widget);
+    if (!runtime) return reply.code(409).send({ ok: false });
+
+    const result = await runtime.applyDonation({
+      provider: 'webhook',
+      externalId,
+      name: String(body.name ?? body.username ?? 'Аноним'),
+      amount,
+      currency: String(body.currency ?? 'RUB'),
+      message: String(body.message ?? body.comment ?? ''),
+    });
+    return reply.code(result.ok ? 200 : 400).send(result);
+  });
+}
+
+export function defaultsConfig(manifest: WidgetManifest): Record<string, unknown> {
+  const config: Record<string, unknown> = {};
+  for (const field of manifest.settings) {
+    setPathLocal(config, field.key, structuredClone(field.default));
+  }
+  if (manifest.id === 'donate-timer') {
+    const sources = (config.sources as Record<string, unknown> | undefined) ?? {};
+    sources.webhookSecret = randomBytes(16).toString('hex');
+    config.sources = sources;
+  }
+  return config;
+}
+
+export function initialState(config: Record<string, unknown>): Record<string, unknown> {
+  const timer = config.timer as { initialSeconds?: number } | undefined;
+  const price = config.price as { base?: number } | undefined;
+  return {
+    remaining: timer?.initialSeconds ?? 3600,
+    paused: true,
+    currentPrice: price?.base ?? 50,
+    goalRaised: 0,
+    lastRuleRuns: {},
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function setPathLocal(target: Record<string, unknown>, path: string, value: unknown): void {
+  const keys = path.split('.');
+  let cursor = target;
+  keys.forEach((key, index) => {
+    if (index === keys.length - 1) {
+      cursor[key] = value;
+      return;
+    }
+    if (!cursor[key] || typeof cursor[key] !== 'object') cursor[key] = {};
+    cursor = cursor[key] as Record<string, unknown>;
+  });
+}

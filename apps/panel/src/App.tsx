@@ -1,0 +1,26 @@
+import { Route, Routes } from 'react-router-dom';
+import { Shell } from './components/Shell';
+import Dashboard from './pages/Dashboard';
+import SettingsPage from './pages/Settings';
+import WidgetPage from './pages/WidgetPage';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Dashboard />} />
+        <Route path="widgets/:id" element={<WidgetPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="*"
+          element={
+            <div className="empty">
+              <h2>Страница не найдена</h2>
+              <p>Проверьте адрес.</p>
+            </div>
+          }
+        />
+      </Route>
+    </Routes>
+  );
+}

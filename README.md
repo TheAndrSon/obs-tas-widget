@@ -1,12 +1,37 @@
 # OBS Widgets
 
-Виджеты для OBS: оверлеи для стрима и панель управления, с прицелом на хостинг и личные кабинеты стримеров.
+Виджеты для OBS: прозрачные стеклянные оверлеи для стрима и панель управления с настройками, превью и историей донатов.
 
-Статус: **фаза 0 — проектирование**, кода пока нет.
+**Статус:** фаза 1 — рабочий вертикальный срез. Донат-тикер с двумя независимыми шкалами, расписанием цены и историей донатов. Интеграции с площадками и хостинг — следующие фазы.
 
-- Продукт и хостинг: [`docs/PRODUCT.md`](docs/PRODUCT.md)
-- Архитектура и правила: [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md)
-- Дизайн-система: [`docs/DESIGN.md`](docs/DESIGN.md)
-- Модель данных и API: [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md)
-- План работ: [`docs/ROADMAP.md`](docs/ROADMAP.md)
-- Референс донат-тикера: [`docs/reference/donate-timer.md`](docs/reference/donate-timer.md)
+## Быстрый старт
+
+```bash
+npm install
+npm run dev
+```
+
+- Панель: http://127.0.0.1:5173/app/
+- Сервер и собранные виджеты: http://127.0.0.1:4780
+- Первый запуск сам создаёт донат-тикер.
+
+Для OBS: откройте карточку виджета, скопируйте ссылку «Ссылка для OBS» и добавьте её источником «Браузер» размером 1920×1080.
+
+## Команды
+
+| Действие | Команда |
+|---|---|
+| dev | `npm run dev` |
+| сборка | `npm run build` |
+| типы | `npm run typecheck` |
+| тесты | `npm test` |
+| прод-запуск | `npm start` |
+
+## Документация
+
+- [`docs/PRODUCT.md`](docs/PRODUCT.md) — продукт, ЛК, хостинг, доступ
+- [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — архитектура, манифест, события, OBS
+- [`docs/DESIGN.md`](docs/DESIGN.md) — бархатная тема, стекло, мобильный, a11y
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — данные, API, WS, конфиг тикера
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — фазы и риски
+- [`docs/reference/donate-timer.md`](docs/reference/donate-timer.md) — разбор исходного референса

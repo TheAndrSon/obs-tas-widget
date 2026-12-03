@@ -1,0 +1,158 @@
+{
+  "id": "donate-timer",
+  "name": "Донат-тикер",
+  "version": 1,
+  "size": { "w": 1920, "h": 1080 },
+  "settings": [
+    {
+      "key": "timer.initialSeconds",
+      "type": "number",
+      "label": "Время на старте, сек",
+      "default": 1800,
+      "min": 0,
+      "step": 1,
+      "help": "Сколько секунд на таймере при сбросе."
+    },
+    {
+      "key": "timer.maxSeconds",
+      "type": "number",
+      "label": "Потолок таймера, сек",
+      "default": 0,
+      "min": 0,
+      "step": 1,
+      "help": "0 — без ограничения."
+    },
+    {
+      "key": "timer.timerBarMax",
+      "type": "number",
+      "label": "Шкала полоски таймера, сек",
+      "default": 3600,
+      "min": 1,
+      "step": 1,
+      "help": "Полоска под таймером заполняется от остатка времени до этой шкалы."
+    },
+    {
+      "key": "price.base",
+      "type": "number",
+      "label": "Цена минуты",
+      "default": 50,
+      "min": 1,
+      "step": 1
+    },
+    {
+      "key": "price.currency",
+      "type": "select",
+      "label": "Базовая валюта",
+      "default": "RUB",
+      "options": [
+        { "value": "RUB", "label": "₽ Рубль" },
+        { "value": "USD", "label": "$ Доллар" },
+        { "value": "EUR", "label": "€ Евро" }
+      ]
+    },
+    {
+      "key": "price.rates.USD",
+      "type": "number",
+      "label": "Курс USD к базовой",
+      "default": 90,
+      "min": 0,
+      "step": 0.1
+    },
+    {
+      "key": "price.rates.EUR",
+      "type": "number",
+      "label": "Курс EUR к базовой",
+      "default": 98,
+      "min": 0,
+      "step": 0.1
+    },
+    {
+      "key": "price.schedule.enabled",
+      "type": "toggle",
+      "label": "Автоматическая смена цены",
+      "default": false
+    },
+    {
+      "key": "price.schedule.timezone",
+      "type": "text",
+      "label": "Часовой пояс",
+      "default": "Europe/Moscow",
+      "placeholder": "Europe/Moscow"
+    },
+    {
+      "key": "price.schedule.catchUp",
+      "type": "toggle",
+      "label": "Догонять пропущенные срабатывания",
+      "default": true
+    },
+    {
+      "key": "price.schedule.rules",
+      "type": "schedule",
+      "label": "Правила цены",
+      "default": []
+    },
+    {
+      "key": "goal.enabled",
+      "type": "toggle",
+      "label": "Показывать полоску донатов",
+      "default": true
+    },
+    {
+      "key": "goal.label",
+      "type": "text",
+      "label": "Подпись полоски донатов",
+      "default": "Цель"
+    },
+    {
+      "key": "goal.max",
+      "type": "number",
+      "label": "Шкала полоски донатов",
+      "default": 10000,
+      "min": 1,
+      "step": 1,
+      "help": "Независимая от таймера шкала. Заполняется суммой донатов."
+    },
+    {
+      "key": "appearance.accent",
+      "type": "color",
+      "label": "Акцент",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.text",
+      "type": "color",
+      "label": "Цвет текста",
+      "default": "#F2EDE7"
+    },
+    {
+      "key": "appearance.glass",
+      "type": "range",
+      "label": "Плотность стекла",
+      "default": 0.55,
+      "min": 0.35,
+      "max": 0.85,
+      "step": 0.05
+    },
+    {
+      "key": "messages.ended",
+      "type": "text",
+      "label": "Сообщение при нуле",
+      "default": "время вышло!"
+    }
+  ],
+  "actions": [
+    "add-time",
+    "pause",
+    "resume",
+    "reset",
+    "reset-goal",
+    "set-price",
+    "reset-price",
+    "test-donation",
+    "replay-donation"
+  ],
+  "obs": {
+    "shutdownWhenNotVisible": false,
+    "refreshOnScene": false
+  }
+}

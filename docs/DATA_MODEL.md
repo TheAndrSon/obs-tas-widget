@@ -346,7 +346,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
       "rules": [
         { "id": "new-year", "when": "2027-01-01T00:00", "op": "add", "value": 20 },
         { "id": "daily-noon", "every": "day", "at": "12:00", "op": "add", "value": 10 },
-        { "id": "weekend", "every": "week", "days": [6, 7], "at": "10:00", "op": "percent", "value": 20 }
+        { "id": "weekend", "every": "week", "days": [6, 0], "at": "10:00", "op": "percent", "value": 20 }
       ]
     }
   }
@@ -369,3 +369,42 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 - Поиск по нику (`q`) — подстрока по `donor_name`, case-insensitive; клик по нику подставляет его в поле поиска и применяет тот же фильтр.
 - Периоды считаются в таймзоне виджета.
 - Удаление виджета каскадно удаляет его донаты и события.
+
+## 12. Конфиг donate-timer
+
+Ключи, которые читает движок (`apps/server/src/runtime/donateTimer.ts`).
+
+| Ключ | Тип | Дефолт | Смысл |
+|---|---|---|---|
+| `timer.initialSeconds` | number | `1800` | Время при сбросе |
+| `timer.maxSeconds` | number | `0` | Потолок, `0` — без |
+| `timer.timerBarMax` | number | `3600` | Шкала полосы таймера |
+| `price.base` | number | `50` | Цена минуты |
+| `price.currency` | string | `RUB` | Базовая валюта |
+| `price.rates.USD` | number | `90` | Курс к базовой |
+| `price.rates.EUR` | number | `98` | Курс к базовой |
+| `price.schedule.enabled` | boolean | `false` | Автосмена цены |
+| `price.schedule.timezone` | string | `Europe/Moscow` | Таймзона правил |
+| `price.schedule.catchUp` | boolean | `true` | Догон пропущенных |
+| `price.schedule.rules` | `PriceRule[]` | `[]` | Правила |
+| `goal.enabled` | boolean | `true` | Показывать полосу донатов |
+| `goal.label` | string | `Цель` | Подпись полосы |
+| `goal.max` | number | `10000` | Независимая шкала донатов |
+| `appearance.accent` | color | `#A78BFA` | Акцент оверлея |
+| `appearance.text` | color | `#F2EDE7` | Цвет текста |
+| `appearance.glass` | `0.35–0.85` | `0.55` | Плотность стекла |
+| `messages.ended` | string | `время вышло!` | Текст при нуле |
+| `sources.webhookSecret` | string | random | Секрет вебхука, скрыт из публичного конфига |
+
+Состояние (`widgets.state`):
+
+| Ключ | Смысл |
+|---|---|
+| `remaining` | Остаток времени, сек |
+| `paused` | Пауза |
+| `currentPrice` | Текущая цена минуты с учётом правил |
+| `goalRaised` | Сумма донатов в базовой валюте |
+| `lastRuleRuns` | Отметки срабатывания правил |
+| `updatedAt` | Время сохранения состояния |
+
+Публичный `TimerPublicState` дополнительно отдаёт вычисленные `running`, `timerBarPct`, `goalPct`, `goalEnabled`, `goalLabel`.

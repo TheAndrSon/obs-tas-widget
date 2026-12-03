@@ -1,0 +1,366 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { Check, Copy } from 'lucide-react';
+
+// ------------------------------------------------------------------ toasts
+
+type ToastItem = { id: number; message: string; tone: 'ok' | 'error' };
+type PushToast = (message: string, tone?: 'ok' | 'error') => void;
+
+const ToastContext = createContext<PushToast | null>(null);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+
+  const push = useCallback<PushToast>((message, tone = 'ok') => {
+    const id = Date.now() + Math.random();
+    setItems((current) => [...current, { id, message, tone }]);
+    window.setTimeout(() => {
+      setItems((current) => current.filter((item) => item.id !== id));
+    }, 4200);
+  }, []);
+
+  const value = useMemo(() => push, [push]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <div className="toast-host" aria-live="polite">
+        {items.map((item) => (
+          <div key={item.id} className={`toast toast-${item.tone}`}>
+            {item.message}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): PushToast {
+  const value = useContext(ToastContext);
+  if (!value) throw new Error('useToast must be used inside ToastProvider');
+  return value;
+}
+
+// ------------------------------------------------------------------ buttons
+
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonSize = 'sm' | 'md';
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: ReactNode;
+  loading?: boolean;
+};
+
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  loading,
+  className = '',
+  children,
+  disabled,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      {...rest}
+      disabled={disabled || loading}
+      className={`btn btn-${variant} btn-${size} ${className}`.trim()}
+    >
+      {loading ? <span className="spinner" aria-hidden /> : icon}
+      {children ? <span>{children}</span> : null}
+    </button>
+  );
+}
+
+type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  children: ReactNode;
+};
+
+export function IconButton({ label, children, className = '', ...rest }: IconButtonProps) {
+  return (
+    <button {...rest} aria-label={label} title={label} className={`icon-btn ${className}`.trim()}>
+      {children}
+    </button>
+  );
+}
+
+// ------------------------------------------------------------------ layout
+
+export function Card({
+  children,
+  className = '',
+  padded = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  padded?: boolean;
+}) {
+  return <section className={`card ${padded ? 'card-padded' : ''} ${className}`.trim()}>{children}</section>;
+}
+
+export function PageHead({
+  title,
+  subtitle,
+  actions,
+  back,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  back?: ReactNode;
+}) {
+  return (
+    <header className="page-head">
+      <div className="page-head-main">
+        {back}
+        <div>
+          <h1 className="page-title">{title}</h1>
+          {subtitle ? <p className="page-sub">{subtitle}</p> : null}
+        </div>
+      </div>
+      {actions ? <div className="page-actions">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function StatusChip({
+  tone,
+  children,
+}: {
+  tone: 'ok' | 'warn' | 'muted' | 'danger';
+  children: ReactNode;
+}) {
+  return (
+    <span className={`chip chip-${tone}`}>
+      <i />
+      {children}
+    </span>
+  );
+}
+
+// ------------------------------------------------------------------ forms
+
+export function Field({
+  label,
+  help,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  help?: string;
+  children: ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+      {help ? <p className="field-help">{help}</p> : null}
+    </div>
+  );
+}
+
+export function TextInput({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...rest} className={`input ${className}`.trim()} />;
+}
+
+export function TextArea({ className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...rest} className={`input textarea ${className}`.trim()} />;
+}
+
+export function Select({ className = '', children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select {...rest} className={`input select ${className}`.trim()}>
+      {children}
+    </select>
+  );
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  help,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  help?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="switch-row">
+      <div className="switch-text">
+        <span className="switch-label">{label}</span>
+        {help ? <p className="field-help">{help}</p> : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        className={`switch ${checked ? 'on' : ''}`}
+        onClick={() => onChange(!checked)}
+      >
+        <span />
+      </button>
+    </div>
+  );
+}
+
+export function RangeField({
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  label,
+  help,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  label: string;
+  help?: string;
+}) {
+  return (
+    <div className="field">
+      <div className="range-head">
+        <span className="field-label">{label}</span>
+        <span className="range-value">{value}</span>
+      </div>
+      <input
+        className="range"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      {help ? <p className="field-help">{help}</p> : null}
+    </div>
+  );
+}
+
+export function ColorField({
+  value,
+  onChange,
+  label,
+  help,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  help?: string;
+}) {
+  return (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      <div className="color-row">
+        <input
+          className="color-swatch"
+          type="color"
+          value={value}
+          aria-label={label}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <input
+          className="input mono"
+          value={value}
+          spellCheck={false}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      {help ? <p className="field-help">{help}</p> : null}
+    </div>
+  );
+}
+
+export function CopyField({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const input = document.createElement('textarea');
+      input.value = value;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      input.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="copy-field">
+      <code>{value}</code>
+      <button type="button" className="copy-btn" onClick={copy} aria-label="Скопировать ссылку">
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+        {copied ? 'Скопировано' : 'Копировать'}
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ misc
+
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  text?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="empty">
+      <div className="empty-icon">{icon}</div>
+      <h2>{title}</h2>
+      {text ? <p>{text}</p> : null}
+      {action ? <div className="empty-action">{action}</div> : null}
+    </div>
+  );
+}
+
+export function Skeleton({ height = 20, width = '100%' }: { height?: number; width?: string }) {
+  return <span className="skeleton" style={{ height, width }} />;
+}
+
+export function PageLoader() {
+  return (
+    <div className="page-loader">
+      <Skeleton height={28} width="220px" />
+      <Skeleton height={120} />
+      <Skeleton height={120} />
+    </div>
+  );
+}

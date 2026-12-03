@@ -1,0 +1,420 @@
+:root {
+  --accent: #a78bfa;
+  --text: #f2ede7;
+  --glass: 0.55;
+  --scale: 1;
+  --radius: 40px;
+  --font: 'Manrope', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--scale));
+  transform-origin: center center;
+  pointer-events: none;
+}
+
+.glass {
+  background:
+    linear-gradient(
+      160deg,
+      rgba(32, 27, 40, calc(0.5 + var(--glass) * 0.5)),
+      rgba(10, 8, 14, calc(0.6 + var(--glass) * 0.4))
+    );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 40px 120px rgba(0, 0, 0, 0.55),
+    0 0 90px color-mix(in srgb, var(--accent) 12%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgba(16, 13, 20, 0.94);
+  }
+}
+
+/* ---------------------------------------------------------------- цена */
+
+.price {
+  position: absolute;
+  left: 72px;
+  top: 64px;
+  height: 78px;
+  padding: 0 30px;
+  border-radius: 999px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  opacity: 0;
+  animation: fadeIn 0.5s 0.1s ease-out forwards;
+}
+
+.price-value {
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.price-cur {
+  font-size: 26px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.price-unit {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  transform: translateY(-2px);
+}
+
+/* ---------------------------------------------------------------- панель */
+
+.panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 900px;
+  padding: 46px 72px 44px;
+  border-radius: var(--radius);
+  transform: translate(-50%, -52%);
+  text-align: center;
+  opacity: 0;
+  animation: panelIn 0.6s 0.05s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%);
+  pointer-events: none;
+}
+
+.caption {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  margin-bottom: 14px;
+}
+
+.timer {
+  font-size: 176px;
+  line-height: 1.02;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  color: var(--text);
+  text-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 0 70px color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: color 0.3s ease;
+}
+
+.timer.long {
+  font-size: 138px;
+}
+
+.panel.low .timer {
+  color: #f2c879;
+  animation: lowPulse 1.2s ease-in-out infinite;
+}
+
+.panel.ended .timer {
+  display: none;
+}
+
+.ended {
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  text-transform: lowercase;
+  padding: 42px 0;
+}
+
+/* ---------------------------------------------------------------- полоски */
+
+.bars {
+  margin-top: 34px;
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    var(--accent)
+  );
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+}
+
+.panel.low .timer-bar > i {
+  background: linear-gradient(90deg, #f2c879, #ffd98a);
+  box-shadow: 0 0 26px rgba(242, 200, 121, 0.55);
+}
+
+.goal {
+  margin-top: 26px;
+  text-align: left;
+}
+
+.goal[hidden] {
+  display: none !important;
+}
+
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.goal-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+.goal-value {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
+.goal-bar {
+  height: 8px;
+}
+
+.goal-bar > i {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35),
+    var(--accent)
+  );
+}
+
+/* ---------------------------------------------------------------- всплывашка */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 30px 18px 18px;
+  border-radius: 22px;
+  font-size: 28px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: toastIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast.out {
+  animation: toastOut 0.32s ease-in forwards;
+}
+
+.toast[hidden] {
+  display: none !important;
+}
+
+.toast-plus {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #ffffff));
+  color: #17121f;
+  font-size: 28px;
+  font-weight: 800;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.toast-name {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-time {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.toast-amount {
+  font-size: 18px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.toast-badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+/* ---------------------------------------------------------------- статус */
+
+.status {
+  position: absolute;
+  left: 48px;
+  bottom: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f2c879;
+  box-shadow: 0 0 12px rgba(242, 200, 121, 0.8);
+}
+
+.status.online {
+  display: none;
+}
+
+.status.offline::before {
+  background: #ff8f8f;
+  box-shadow: 0 0 12px rgba(255, 143, 143, 0.8);
+}
+
+/* ---------------------------------------------------------------- анимации */
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -47%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -52%) scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lowPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.84;
+    transform: scale(1.012);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 22px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes toastOut {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .price,
+  .toast {
+    animation: none;
+    opacity: 1;
+  }
+  .panel.low .timer {
+    animation: none;
+  }
+  .bar > i {
+    transition: none;
+  }
+}

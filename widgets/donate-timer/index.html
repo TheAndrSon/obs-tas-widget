@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Донат-тикер</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23A78BFA'/%3E%3Ctext x='16' y='23' font-size='18' font-family='Arial,sans-serif' font-weight='700' text-anchor='middle' fill='%2317121F'%3EW%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <div class="price glass">
+        <span class="price-value" id="priceValue">50</span>
+        <span class="price-cur" id="priceCurrency">₽</span>
+        <span class="price-unit">/ мин</span>
+      </div>
+
+      <section class="panel glass">
+        <div class="caption">до конца эфира</div>
+
+        <div class="timer" id="timer">00:00</div>
+        <div class="ended" id="ended" hidden>время вышло!</div>
+
+        <div class="bars">
+          <div class="bar timer-bar">
+            <i id="timerFill"></i>
+          </div>
+
+          <div class="goal" id="goal">
+            <div class="goal-head">
+              <span class="goal-label" id="goalLabel">Цель</span>
+              <span class="goal-value" id="goalValue">0 / 10 000 ₽</span>
+            </div>
+            <div class="bar goal-bar">
+              <i id="goalFill"></i>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="toast glass" id="toast" hidden>
+        <span class="toast-plus">+</span>
+        <span class="toast-name" id="toastName"></span>
+        <span class="toast-time" id="toastTime"></span>
+        <span class="toast-amount" id="toastAmount"></span>
+      </div>
+
+      <div class="status" id="status">подключение…</div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
