@@ -27,6 +27,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* фон-сцена только для превью в каталоге; в OBS фон прозрачный */
+body.preview-scene {
+  background: radial-gradient(circle at 30% 20%, #3b2a5a 0%, #0d0a12 55%, #07060a 100%);
+}
+
 .stage {
   position: absolute;
   left: 50%;

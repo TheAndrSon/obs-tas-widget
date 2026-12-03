@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
+import Catalog from './pages/Catalog';
 import Dashboard from './pages/Dashboard';
 import SettingsPage from './pages/Settings';
 import WidgetPage from './pages/WidgetPage';
@@ -9,6 +10,7 @@ export default function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Dashboard />} />
+        <Route path="widgets" element={<Catalog />} />
         <Route path="widgets/:id" element={<WidgetPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route

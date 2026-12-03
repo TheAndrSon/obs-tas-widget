@@ -25,11 +25,13 @@ export function SettingsForm({
   config,
   saving,
   onSave,
+  groups: visibleGroups,
 }: {
   manifest: WidgetManifest;
   config: Record<string, unknown>;
   saving: boolean;
   onSave: (config: Record<string, unknown>) => void | Promise<void>;
+  groups?: string[];
 }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(() => structuredClone(config));
   const [dirty, setDirty] = useState(false);
@@ -43,6 +45,7 @@ export function SettingsForm({
     const map = new Map<string, SettingField[]>();
     for (const field of manifest.settings) {
       const group = field.key.split('.')[0] ?? 'other';
+      if (visibleGroups && !visibleGroups.includes(group)) continue;
       const list = map.get(group) ?? [];
       list.push(field);
       map.set(group, list);
@@ -50,7 +53,7 @@ export function SettingsForm({
     return [...map.entries()].sort(
       ([a], [b]) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99),
     );
-  }, [manifest.settings]);
+  }, [manifest.settings, visibleGroups]);
 
   const setValue = (path: string, value: unknown) => {
     setDraft((current) => {

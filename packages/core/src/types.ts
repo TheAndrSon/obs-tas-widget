@@ -31,6 +31,7 @@ export type PriceRule = {
 export type WidgetManifest = {
   id: string;
   name: string;
+  description?: string;
   version: number;
   size: { w: number; h: number };
   settings: SettingField[];

@@ -361,6 +361,12 @@ export class DonateTimerRuntime {
     return { ok: true, state: this.publicState() };
   }
 
+  async refresh(): Promise<ActionResult> {
+    this.broadcastState(true);
+    this.emit('refresh', { at: new Date().toISOString() });
+    return { ok: true, state: this.publicState() };
+  }
+
   // ---------------------------------------------------------------- actions
 
   async applyAction(action: string, payload: Record<string, unknown>): Promise<ActionResult> {
@@ -426,6 +432,8 @@ export class DonateTimerRuntime {
         const donationId = typeof payload.donationId === 'string' ? payload.donationId : '';
         return this.replay(donationId);
       }
+      case 'refresh':
+        return this.refresh();
       default:
         return { ok: false, error: { code: 'NOT_FOUND', message: `Неизвестное действие: ${action}` } };
     }

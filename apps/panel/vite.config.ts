@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:4780',
       '/w': { target: 'http://127.0.0.1:4780', ws: true },
+      '/preview': 'http://127.0.0.1:4780',
       '/widgets': 'http://127.0.0.1:4780',
     },
   },

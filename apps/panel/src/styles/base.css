@@ -422,15 +422,25 @@ button {
 .widget-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px;
   border: 1px solid var(--outline);
   border-radius: var(--radius-lg);
   background: linear-gradient(170deg, var(--surface), var(--surface-2));
   color: var(--text);
+  overflow: hidden;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.widget-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 .widget-card:hover {
@@ -507,9 +517,249 @@ button {
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
+  padding: 0 20px 16px;
   color: var(--text-3);
   font-size: 13px;
   font-weight: 600;
+}
+
+.widget-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-action {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-action:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- catalog */
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.catalog-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--outline);
+  background: #0d0b11;
+  pointer-events: none;
+}
+
+.catalog-preview iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.catalog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+
+.catalog-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.catalog-title h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.catalog-size {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.catalog-body p {
+  flex: 1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.catalog-body .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* ---------------------------------------------------------------- widget menu */
+
+.summary-card {
+  padding: 24px;
+}
+
+.summary-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.summary-timer {
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-price {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.summary-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.summary-card .widget-bars {
+  margin-top: 10px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.menu-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.menu-card:hover:not(:disabled) {
+  border-color: var(--outline-strong);
+  background: var(--surface-2);
+}
+
+.menu-card:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.menu-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+
+.menu-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-text strong {
+  font-size: 15px;
+}
+
+.menu-text span {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-card > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.placeholder-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.placeholder-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+
+.placeholder-card h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.placeholder-card p {
+  margin: 0;
+}
+
+.sheet-note {
+  margin: 0 0 14px;
+  font-size: 13px;
 }
 
 /* ---------------------------------------------------------------- chips */
@@ -1578,6 +1828,15 @@ button {
 
   .grid-cards {
     grid-template-columns: 1fr;
+  }
+
+  .catalog-grid,
+  .menu-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-timer {
+    font-size: 42px;
   }
 
   .form-actions {

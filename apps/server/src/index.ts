@@ -8,7 +8,7 @@ import { BASE_URL, DATA_DIR, HOST, LOCAL_USER_ID, PANEL_DIST, PORT, PUBLIC_DIR, 
 import { loadManifests } from './manifests.js';
 import { RealtimeHub } from './realtime.js';
 import { RuntimeRegistry } from './runtime/registry.js';
-import { defaultsConfig, initialState, registerRoutes } from './routes.js';
+import { registerRoutes } from './routes.js';
 import { JsonStore } from './store.js';
 
 await mkdir(PUBLIC_DIR, { recursive: true });
@@ -17,22 +17,6 @@ const store = await JsonStore.open(DATA_DIR);
 const manifests = await loadManifests(WIDGETS_DIR);
 const hub = new RealtimeHub();
 const runtimes = new RuntimeRegistry(store, hub, manifests);
-
-if (store.listWidgets(LOCAL_USER_ID).length === 0) {
-  const manifest = manifests.get('donate-timer');
-  if (manifest) {
-    const config = defaultsConfig(manifest);
-    const widget = store.createWidget({
-      userId: LOCAL_USER_ID,
-      type: manifest.id,
-      name: manifest.name,
-      config,
-      state: initialState(config),
-    });
-    await store.persist();
-    console.log(`[seed] создан виджет «${widget.name}» (${widget.type})`);
-  }
-}
 
 for (const widget of store.listWidgets(LOCAL_USER_ID)) {
   runtimes.ensure(widget);

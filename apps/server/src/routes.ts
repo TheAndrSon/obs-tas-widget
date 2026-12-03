@@ -189,6 +189,20 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
 
   // ------------------------------------------------------------- widget public
 
+  app.get('/preview/:type', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { type } = request.params as { type: string };
+    if (!manifests.has(type)) return reply.code(404).type('text/plain').send('Виджет не найден');
+    try {
+      const html = await readFile(path.join(PUBLIC_DIR, 'widgets', type, 'index.html'), 'utf8');
+      return reply.type('text/html').send(html);
+    } catch {
+      return reply
+        .code(503)
+        .type('text/plain')
+        .send('Виджет ещё не собран. Запустите npm run build:widgets.');
+    }
+  });
+
   app.get('/w/:token', async (request: FastifyRequest, reply: FastifyReply) => {
     const { token } = request.params as { token: string };
     const widget = store.findWidgetByToken(token);

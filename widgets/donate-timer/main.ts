@@ -55,8 +55,25 @@ let baseTimestamp = performance.now();
 let running = false;
 
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
+const isPreview = location.pathname.startsWith('/preview/');
 const queue: DonationPayload[] = [];
 let toastBusy = false;
+
+const PREVIEW_STATE: WidgetState = {
+  remaining: 1830,
+  paused: false,
+  running: true,
+  price: 50,
+  currency: 'RUB',
+  goalRaised: 3250,
+  goalMax: 10000,
+  timerBarMax: 3600,
+  goalEnabled: true,
+  goalLabel: 'Цель',
+  goalPct: 32.5,
+  endedMessage: 'время вышло!',
+  appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55 },
+};
 
 function formatSeconds(total: number): string {
   const seconds = Math.max(0, Math.ceil(total));
@@ -119,6 +136,10 @@ let lastPaint = 0;
 function paint(now: number): void {
   if (now - lastPaint > 90) {
     lastPaint = now;
+    if (isPreview && currentLeft() <= 0) {
+      baseRemaining = PREVIEW_STATE.remaining;
+      baseTimestamp = performance.now();
+    }
     const left = currentLeft();
     timerEl.textContent = formatSeconds(left);
     timerEl.classList.toggle('long', left >= 3600);
@@ -185,6 +206,9 @@ function handleEvent(payload: { kind: string; data: unknown }): void {
     priceValue.textContent = formatAmount(data.price);
     priceCurrency.textContent = symbol(data.currency);
   }
+  if (payload.kind === 'refresh') {
+    window.location.reload();
+  }
 }
 
 let socket: WebSocket | null = null;
@@ -246,7 +270,21 @@ function connect(): void {
   };
 }
 
-if (!token) {
+if (isPreview) {
+  document.body.classList.add('preview-scene');
+  setStatus('online');
+  applyState(PREVIEW_STATE);
+  window.setTimeout(() => {
+    enqueueToast({
+      donationId: 'preview-1',
+      name: 'Nikita',
+      amount: 100,
+      currency: 'RUB',
+      seconds: 120,
+      counted: true,
+    });
+  }, 1200);
+} else if (!token) {
   setStatus('offline');
 } else {
   connect();

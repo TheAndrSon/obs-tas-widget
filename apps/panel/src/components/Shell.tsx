@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutGrid, Monitor, Moon, Settings, Sun } from 'lucide-react';
+import { LayoutDashboard, LayoutGrid, Monitor, Moon, Settings, Sun } from 'lucide-react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
 
@@ -19,6 +19,13 @@ export function Shell() {
 
         <nav className="nav" aria-label="Разделы">
           <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <LayoutDashboard size={18} />
+            <span>Дашборд</span>
+          </NavLink>
+          <NavLink
+            to="/widgets"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
             <LayoutGrid size={18} />
             <span>Виджеты</span>
           </NavLink>
@@ -57,6 +64,13 @@ export function Shell() {
 
       <nav className="mobile-nav" aria-label="Мобильная навигация">
         <NavLink to="/" end className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}>
+          <LayoutDashboard size={22} />
+          <span>Дашборд</span>
+        </NavLink>
+        <NavLink
+          to="/widgets"
+          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
+        >
           <LayoutGrid size={22} />
           <span>Виджеты</span>
         </NavLink>

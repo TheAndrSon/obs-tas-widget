@@ -1,6 +1,7 @@
 {
   "id": "donate-timer",
   "name": "Донат-тикер",
+  "description": "Таймер эфира, который продлевают донаты, и полоска цели. Две независимые шкалы, стеклянный оверлей.",
   "version": 1,
   "size": { "w": 1920, "h": 1080 },
   "settings": [
@@ -149,7 +150,8 @@
     "set-price",
     "reset-price",
     "test-donation",
-    "replay-donation"
+    "replay-donation",
+    "refresh"
   ],
   "obs": {
     "shutdownWhenNotVisible": false,

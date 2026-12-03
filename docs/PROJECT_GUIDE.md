@@ -9,7 +9,7 @@
 | Слой | Технология | Почему |
 |---|---|---|
 | Сервер | Node 24, TypeScript, Fastify 5 | Один язык с панелью и виджетами, быстрый WS, легко в Docker |
-| Панель | React 19, Vite 7, TypeScript | Экосистема, скорость разработки, компонентный UI |
+| Панель | React 19, Vite 6, TypeScript | Экосистема, скорость разработки, компонентный UI |
 | Виджеты | Vanilla TS + Vite (multi-page) | Минимальный вес и быстрый первый кадр в OBS, без React в оверлее |
 | Общий код | `packages/core` (+ zod) | Манифесты, события, настройки — единый источник правды |
 | Хранение | JSON-файлы (`data/`) → Postgres | Локальный стенд без БД, хостинг без переписывания логики |
@@ -22,22 +22,23 @@
 ## 3. Структура
 
 ```
-apps/server/          Fastify: API, WS, статика, интеграции
-  src/http/           REST-роуты
-  src/ws/             WebSocket-хаб
-  src/runtime/        движок донат-тикера
-  src/store/          хранилище (сейчас JsonStore)
-  src/widgets/        загрузка манифестов, каталог
-  src/integrations/   manual, obs, donationalerts, donatepay, se, twitch, youtube
-apps/panel/           React-панель
-  src/app/            роутер, layout, тема
-  src/pages/          обзор, виджеты, интеграции, события, настройки
-  src/components/ui/  свои компоненты дизайн-системы
-  src/styles/         tokens.css, themes.css, base.css
-packages/core/        схемы zod, типы событий, ws-клиент, форматтеры
-widgets/<id>/         widget.json + index.html + main.ts + assets
-data/                 локальные конфиги (gitignored)
-docs/                 документация
+apps/server/src/       Fastify: API, WS, статика
+  index.ts             вход, статика, панель
+  routes.ts            REST + публичные маршруты виджетов
+  realtime.ts          WebSocket-хаб
+  store.ts             JsonStore
+  manifests.ts         загрузка манифестов
+  runtime/             движок донат-тикера
+apps/panel/src/
+  App.tsx, theme.tsx, api.ts
+  pages/               Dashboard, Catalog, WidgetPage, Settings
+  components/          Shell, Sheet, SettingsForm, ScheduleEditor, DonationHistory, ui
+  styles/              tokens.css, base.css
+packages/core/         схемы zod, типы, форматтеры, расписание
+widgets/<id>/          widget.json + index.html + main.ts + style.css
+scripts/obs-test.mjs   создание сцены и скриншот в OBS через WebSocket
+data/                  локальная база (gitignored)
+docs/                  документация
 ```
 
 ## 4. Запуск
@@ -53,6 +54,17 @@ docs/                 документация
 | собранная панель | `http://127.0.0.1:4780/app/` |
 
 Оверлей конкретного виджета: `http://127.0.0.1:4780/w/<token>`.
+
+## 4.1. Навигация панели
+
+| Маршрут | Что там |
+|---|---|
+| `/` | Дашборд: добавленные виджеты, состояние, быстрая ссылка, вход в меню |
+| `/widgets` | Каталог: живое превью и кнопка «Добавить» |
+| `/widgets/:id` | Меню виджета: логика, дизайн, донаты, ссылка, обновление |
+| `/settings` | Тема, язык, сведения о стенде |
+
+Каталог рендерит `/preview/:type`: виджет запускается в демо-режиме с демо-данными и без WebSocket. Автосоздания виджета при старте сервера нет — первый виджет добавляется из каталога.
 
 ## 5. Как добавить новый виджет
 
@@ -70,6 +82,7 @@ docs/                 документация
 {
   "id": "donate-timer",
   "name": "Донат-тикер",
+  "description": "Таймер эфира, который продлевают донаты, и полоска цели.",
   "version": 1,
   "size": { "w": 1920, "h": 1080 },
   "settings": [
@@ -80,7 +93,7 @@ docs/                 документация
     { "key": "showFeed", "type": "toggle", "label": "Лента донатов", "default": true }
   ],
   "events": ["donation", "state"],
-  "actions": ["add-time", "pause", "resume", "reset", "test-donation"],
+  "actions": ["add-time", "pause", "resume", "reset", "test-donation", "refresh"],
   "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
 }
 ```

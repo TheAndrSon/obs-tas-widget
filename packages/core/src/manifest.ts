@@ -4,6 +4,7 @@ import type { WidgetManifest } from './types.js';
 const manifestSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  description: z.string().optional(),
   version: z.number().int().positive().default(1),
   size: z.object({ w: z.number().positive(), h: z.number().positive() }),
   settings: z.array(z.record(z.unknown())).default([]),

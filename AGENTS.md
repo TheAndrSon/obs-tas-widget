@@ -10,7 +10,7 @@
 - `obs-websocket` встроен: `core\obs-websocket\obs-websocket.dll`, порт 4455 (Tools → WebSocket Server Settings).
 
 ## Статус
-Фаза 1 — рабочий вертикальный срез: донат-тикер, панель, история, расписание цены. Следующая — второй виджет и проверка в OBS.
+Фаза 1 + каталог и меню виджета. Донат-тикер проверен в OBS 33. Следующая — настройки полоски и дизайна, затем второй виджет.
 
 ## Команды
 - install: `npm install`
@@ -19,14 +19,16 @@
 - test: `npm test` — Vitest
 - typecheck: `npm run typecheck`
 - start: `npm start` — сервер без watch
+- OBS-тест: `node scripts/obs-test.mjs "<widget-url>" "OBS Widgets Test" "Donate Timer"`
 
 ## Структура
 - `apps/server/` — Fastify: API, WS, статика виджетов, интеграции
 - `apps/server/src/runtime/` — движок донат-тикера (тик, донаты, цена, действия)
 - `apps/server/public/` — собранные виджеты, генерируется, не в git
-- `apps/panel/` — React-панель
+- `apps/panel/` — React-панель (Дашборд, Каталог, Меню виджета, Настройки)
 - `packages/core/` — схемы, типы, форматтеры, расписание цены
 - `widgets/<id>/` — исходники оверлеев: `widget.json` + `index.html` + `main.ts`
+- `scripts/obs-test.mjs` — сцена и скриншот через OBS WebSocket
 - `data/` — локальная база `db.json`, не в git
 - `docs/` — продукт, дизайн, данные, роадмап
 

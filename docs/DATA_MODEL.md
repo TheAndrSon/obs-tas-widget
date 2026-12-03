@@ -175,6 +175,7 @@ create table audit_log (
 
 | Метод | Путь | Что делает |
 |---|---|---|
+| GET | `/preview/:type` | HTML виджета в демо-режиме для каталога |
 | GET | `/w/:token` | HTML оверлея (статика + бутстрап-конфиг) |
 | GET | `/w/:token/config` | Безопасный конфиг: только поля из манифеста, без `secret` |
 | WS | `/w/:token/ws` | Состояние и события |
@@ -245,6 +246,7 @@ create table audit_log (
 | `set-price` | `{ price, applyTo?: 'base' }` | donate-timer |
 | `reset-price` | `{}` — пересчитать от базы | donate-timer |
 | `set-value` | `{ value: number }` | goal |
+| `refresh` | `{}` — перезагрузить оверлей и заново отдать состояние | все |
 
 Ответ: `{ ok: true, state }` или `{ ok: false, error: { code, message } }`.
 
