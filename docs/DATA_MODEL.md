@@ -4,9 +4,9 @@
 
 - Один контракт для локального режима и хостинга: отличаются хранилище и auth, не форматы.
 - `user_id` присутствует везде, даже когда пользователь один (`local`).
-- Настройки виджета — `jsonb`/объект, схема полей — из манифеста.
+- Настройки виджета — `jsonb`/объект, схема полей — из манифеста. Внутреннее состояние (`state`) хранится отдельно от настроек.
 - Секреты не покидают сервер и не попадают в публичный конфиг.
-- Все внешние события идемпотентны.
+- Все внешние события идемпотентны, история донатов — отдельная бизнес-таблица.
 
 ## 2. Локальное хранилище
 
@@ -25,6 +25,7 @@
       "type": "donate-timer",
       "name": "Донат-тикер",
       "config": {},
+      "state": { "remaining": 3600, "paused": false, "currentPrice": 50, "lastRuleRuns": {} },
       "publicToken": "43-символа-base64url",
       "enabled": true,
       "createdAt": "2026-12-04T00:00:00.000Z",
@@ -32,11 +33,12 @@
     }
   ],
   "integrations": [],
+  "donations": [],
   "events": []
 }
 ```
 
-Доступ — через интерфейс `Store` (`getWidgets`, `createWidget`, `patchWidget`, `deleteWidget`, `appendEvent`, `listEvents`). Реализации: `JsonStore` (сейчас), `PgStore` (хостинг).
+Доступ — через интерфейс `Store` (`getWidgets`, `createWidget`, `patchWidget`, `deleteWidget`, `appendDonation`, `listDonations`, `appendEvent`, `listEvents`). Реализации: `JsonStore` (сейчас), `PgStore` (хостинг).
 
 ## 3. Postgres
 
@@ -79,6 +81,7 @@ create table widgets (
   type text not null,
   name text not null,
   config jsonb not null default '{}',
+  state jsonb not null default '{}',
   public_token text not null unique,
   enabled boolean not null default true,
   created_at timestamptz not null default now(),
@@ -96,6 +99,29 @@ create table integrations (
   updated_at timestamptz not null default now(),
   unique (user_id, provider)
 );
+
+create table donations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  widget_id uuid not null references widgets(id) on delete cascade,
+  provider text not null,              -- donationalerts | donatepay | donatex | donli | manual | test
+  external_id text not null,
+  donor_name text not null,
+  donor_key text not null,             -- lower(trim(name)) для фильтра по нику
+  amount numeric(12,2) not null,
+  currency text not null,
+  amount_base numeric(12,2) not null,  -- в базовой валюте виджета
+  message text,
+  price_per_minute numeric(10,2) not null,
+  seconds_awarded numeric(10,2) not null,
+  counted boolean not null default true,
+  replay_count int not null default 0,
+  occurred_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (widget_id, provider, external_id)
+);
+create index donations_filter_idx on donations (widget_id, occurred_at desc);
+create index donations_name_idx on donations (widget_id, donor_key, occurred_at desc);
 
 create table events (
   id bigserial primary key,
@@ -128,7 +154,7 @@ create table audit_log (
 );
 ```
 
-Ретеншн событий: 30 дней или 10 000 на виджет (что наступит раньше).
+Ретеншн: события — 30 дней; донаты — 12 месяцев (настраивается); лимит 10 000 событий на виджет.
 
 ## 4. Токены и безопасность
 
@@ -139,7 +165,8 @@ create table audit_log (
 - Сессия: httpOnly cookie, `SameSite=Lax`, `Secure` в cloud, CSRF-токен на изменяющие запросы.
 - Rate limit: 120 req/min на токен виджета, 30 сообщений WS/min, 10 попыток входа / 10 мин.
 - CSP: `default-src 'self'`, инлайн только для bootstrap темы (nonce/hash).
-- Вебхуки: секрет в пути + опциональный HMAC, сравнение constant-time.
+- Вебхуки: секрет в пути + подпись (HMAC) там, где сервис её даёт; сравнение constant-time, сырое тело до парсинга.
+- DonateX требует **HTTPS** для регистрации вебхука. Локально — туннель (cloudflared/ngrok) или polling.
 - Ограничения: 20 виджетов на пользователя, конфиг ≤ 64 KB, событие ≤ 16 KB.
 
 ## 5. REST API
@@ -160,17 +187,37 @@ create table audit_log (
 | GET | `/api/catalog` | Типы виджетов из манифестов |
 | GET | `/api/widgets` | Свои виджеты |
 | POST | `/api/widgets` | `{ type, name? }` → создать |
-| GET | `/api/widgets/:id` | Виджет + манифест + конфиг |
+| GET | `/api/widgets/:id` | Виджет + манифест + конфиг + состояние |
 | PATCH | `/api/widgets/:id` | `{ name?, config?, enabled? }` |
 | DELETE | `/api/widgets/:id` | Удалить |
 | POST | `/api/widgets/:id/actions/:action` | Действие виджета |
 | POST | `/api/widgets/:id/rotate-token` | Новый публичный токен |
+| GET | `/api/widgets/:id/donations` | История донатов с фильтрами |
+| POST | `/api/widgets/:id/donations/:donationId/replay` | Повторить донат на экране без начисления |
 | GET | `/api/widgets/:id/events?limit=50` | Лог событий |
 | GET | `/api/integrations` | Статусы интеграций |
 | PUT | `/api/integrations/:provider` | Сохранить секреты (шифруются) |
 | DELETE | `/api/integrations/:provider` | Отключить |
 | POST | `/api/integrations/:provider/test` | Проверить подключение |
 | GET | `/api/events?limit=50` | Последние события по всем виджетам |
+
+### Параметры истории
+
+`GET /api/widgets/:id/donations`
+
+| Параметр | Значение |
+|---|---|
+| `from`, `to` | ISO-дата, границы диапазона |
+| `period` | `today`, `yesterday`, `7d`, `30d`, `month` (готовые пресеты) |
+| `name` | точный `donor_key` (клик по нику) |
+| `q` | подстрока по нику или сообщению |
+| `weekday` | `0–6` |
+| `month` | `1–12` |
+| `min`, `max` | сумма |
+| `sort` | `date_desc`, `date_asc`, `amount_desc`, `amount_asc`, `name_asc` |
+| `limit`, `offset` | пагинация, по умолчанию 50 |
+
+Ответ: `{ items: Donation[], total, limit, offset }`.
 
 ### Auth и админка (cloud)
 
@@ -195,9 +242,14 @@ create table audit_log (
 | `pause` / `resume` | `{}` | donate-timer, countdown |
 | `reset` | `{ seconds?: number }` | donate-timer, countdown |
 | `test-donation` | `{ name?, amount, message? }` | donate-timer, goal |
+| `replay-donation` | `{ donationId }` | donate-timer, goal |
+| `set-price` | `{ price, applyTo?: 'base' }` | donate-timer |
+| `reset-price` | `{}` — пересчитать от базы | donate-timer |
 | `set-value` | `{ value: number }` | goal |
 
 Ответ: `{ ok: true, state }` или `{ ok: false, error: { code, message } }`.
+
+Повтор (`replay-donation`) отправляет событие в оверлей, увеличивает `replay_count`, **не** меняет `remaining`, суммы и историю.
 
 ## 7. WebSocket
 
@@ -213,7 +265,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 |---|---|
 | `hello` | `{ manifest, config, state }` |
 | `state` | состояние конкретного виджета |
-| `event` | `{ kind: 'donation' \| 'scene' \| 'timer' \| 'custom', id, data }` |
+| `event` | `{ kind: 'donation' \| 'donation-replay' \| 'price-changed' \| 'scene' \| 'timer' \| 'custom', id, data }` |
 | `error` | `{ code, message, retryable }` |
 
 ### Клиент → сервер
@@ -238,12 +290,19 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
     "amount": 100,
     "currency": "RUB",
     "message": "го",
-    "minutes": 2
+    "minutes": 2,
+    "counted": true
   }
 }
 ```
 
-Идемпотентность: `widget_id + source_key` уникальны в `events`. Повторная доставка возвращает уже обработанное событие и не начисляет время второй раз.
+Повтор:
+
+```json
+{ "kind": "donation-replay", "id": "replay:uuid", "data": { "donationId": "uuid", "counted": false } }
+```
+
+Идемпотентность: `widget_id + provider + external_id` уникальны в `donations`. Повторная доставка возвращает уже обработанную запись и не начисляет второй раз.
 
 ## 8. Ошибки
 
@@ -258,7 +317,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 - Локально: `version` в `db.json`, при старте — миграция в памяти и запись обратно.
 - Postgres: SQL-миграции в `apps/server/migrations/`, прогон при деплое, без ORM-магии.
 
-## 10. Лимиты и ретеншн
+## 10. Лимиты
 
 | Что | Значение |
 |---|---|
@@ -266,5 +325,47 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | Размер конфига | 64 KB |
 | Размер события | 16 KB |
 | Лог событий | 30 дней / 10 000 на виджет |
+| История донатов | 12 месяцев |
 | WS-клиентов на виджет | 5 |
 | Частота `state` | не чаще 2 раз/с |
+
+## 11. История донатов и расписание цен
+
+### Расписание цены
+
+Хранится в `config.price`, состояние — в `state.currentPrice` и `state.lastRuleRuns`.
+
+```json
+{
+  "price": {
+    "base": 50,
+    "currency": "RUB",
+    "max": 0,
+    "schedule": {
+      "enabled": true,
+      "timezone": "Europe/Moscow",
+      "catchUp": true,
+      "rules": [
+        { "id": "daily-noon", "every": "day", "at": "12:00", "op": "add", "value": 10 },
+        { "id": "weekend", "every": "week", "days": [6, 7], "at": "10:00", "op": "percent", "value": 20 }
+      ]
+    }
+  }
+}
+```
+
+- `op`: `add` (+₽), `percent` (+%), `set` (фиксированная цена). Применяются по порядку `at`.
+- Правило срабатывает один раз за местную дату в `timezone`; отметка — `lastRuleRuns[ruleId]`.
+- `catchUp: true` — после простоя сервера догоняем пропущенные срабатывания.
+- `max` — верхняя граница цены, `0` — без ограничения.
+- `set-price` меняет базу; `reset-price` пересчитывает цену от базы на текущий момент.
+- Смена цены публикует событие `price-changed`, оверлей и панель обновляются без перезагрузки.
+- Донат считается по цене на момент `occurred_at`, а не на момент обработки.
+
+### Правила истории
+
+- Каждый принятый донат пишется в `donations` с ценой и начисленными секундами на тот момент.
+- Повтор не создаёт запись и не меняет `seconds_awarded`, только `replay_count`.
+- Фильтрация по нику идёт по `donor_key` (case-insensitive), поиск — по `donor_name`/`message`.
+- Периоды считаются в таймзоне виджета.
+- Удаление виджета каскадно удаляет его донаты и события.

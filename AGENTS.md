@@ -2,7 +2,12 @@
 
 ## Что это
 Платформа виджетов для OBS: оверлеи для стрима + панель управления, с прицелом на хостинг и личные кабинеты стримеров.
-Стек: Node 22 + TypeScript (ESM), Fastify 5, Vite 7, React, zod, Vitest. Локальный режим без авторизации, архитектура сразу мультитенантная.
+Стек: Node 24 + TypeScript (ESM), Fastify 5, Vite 7, React, zod, Vitest. Локальный режим без авторизации, архитектура сразу мультитенантная.
+
+## Среда (проверено на машине)
+- Windows, Node 24.19.0, npm 11.17.0.
+- OBS 33.0.1 из Steam: `C:\Program Files (x86)\Steam\steamapps\common\OBS Studio`.
+- `obs-websocket` встроен: `core\obs-websocket\obs-websocket.dll`, порт по умолчанию 4455 (Tools → WebSocket Server Settings).
 
 ## Статус
 Фаза 0 — только документы. Кода ещё нет, команды появятся в фазе 1.
