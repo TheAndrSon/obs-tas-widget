@@ -209,8 +209,7 @@ create table audit_log (
 |---|---|
 | `from`, `to` | ISO-дата, границы диапазона |
 | `period` | `today`, `yesterday`, `7d`, `30d`, `month` (готовые пресеты) |
-| `name` | точный `donor_key` (клик по нику) |
-| `q` | подстрока по нику или сообщению |
+| `q` | подстрока по нику донатера, case-insensitive. Клик по нику подставляет ник в это же поле и применяет фильтр |
 | `weekday` | `0–6` |
 | `month` | `1–12` |
 | `min`, `max` | сумма |
@@ -340,12 +339,12 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
   "price": {
     "base": 50,
     "currency": "RUB",
-    "max": 0,
     "schedule": {
       "enabled": true,
       "timezone": "Europe/Moscow",
       "catchUp": true,
       "rules": [
+        { "id": "new-year", "when": "2027-01-01T00:00", "op": "add", "value": 20 },
         { "id": "daily-noon", "every": "day", "at": "12:00", "op": "add", "value": 10 },
         { "id": "weekend", "every": "week", "days": [6, 7], "at": "10:00", "op": "percent", "value": 20 }
       ]
@@ -354,10 +353,11 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 }
 ```
 
-- `op`: `add` (+₽), `percent` (+%), `set` (фиксированная цена). Применяются по порядку `at`.
-- Правило срабатывает один раз за местную дату в `timezone`; отметка — `lastRuleRuns[ruleId]`.
+- Тип правила: разовое — `when` с конкретной датой и временем; регулярное — `every` (`day` или `week`) + `at`. Время задаётся любое, не только из пресетов.
+- `op`: `add` (+₽), `percent` (+%), `set` (фиксированная цена).
+- Правило срабатывает один раз за occurrence; отметка — `lastRuleRuns[ruleId]` (timestamp).
 - `catchUp: true` — после простоя сервера догоняем пропущенные срабатывания.
-- `max` — верхняя граница цены, `0` — без ограничения.
+- Потолка цены нет: цена растёт по правилам, пока её не изменят вручную.
 - `set-price` меняет базу; `reset-price` пересчитывает цену от базы на текущий момент.
 - Смена цены публикует событие `price-changed`, оверлей и панель обновляются без перезагрузки.
 - Донат считается по цене на момент `occurred_at`, а не на момент обработки.
@@ -366,6 +366,6 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 
 - Каждый принятый донат пишется в `donations` с ценой и начисленными секундами на тот момент.
 - Повтор не создаёт запись и не меняет `seconds_awarded`, только `replay_count`.
-- Фильтрация по нику идёт по `donor_key` (case-insensitive), поиск — по `donor_name`/`message`.
+- Поиск по нику (`q`) — подстрока по `donor_name`, case-insensitive; клик по нику подставляет его в поле поиска и применяет тот же фильтр.
 - Периоды считаются в таймзоне виджета.
 - Удаление виджета каскадно удаляет его донаты и события.
