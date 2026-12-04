@@ -10,10 +10,30 @@ import {
   PageLoader,
   Select,
   StatusChip,
+  Switch,
   TextArea,
   TextInput,
   useToast,
 } from '../components/ui';
+
+const DONOR_NAMES = [
+  'Nikita', 'Mira', 'Kasper', 'Sonya', 'Artyom', 'Lera',
+  'Dmitry', 'Kira', 'Max', 'Alina', 'Roma', 'Vika',
+];
+
+const DONATION_MESSAGES = [
+  'На стрим!', 'Продлеваем эфир', 'За хороший вечер', 'Держи ещё час',
+  'Спасибо за контент', 'На новую игру', 'Пусть таймер не кончается',
+  'За музыку', 'Лови поддержку', 'До конца эфира',
+];
+
+function randomItem<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)]!;
+}
+
+function randomAmount(): number {
+  return Math.round((Math.random() * 1450 + 50) / 10) * 10;
+}
 
 const PROVIDERS = [
   { value: 'donationalerts', label: 'DonationAlerts' },
@@ -42,6 +62,7 @@ export default function Integrations() {
   const [amount, setAmount] = useState('100');
   const [message, setMessage] = useState('Тестовый донат');
   const [sending, setSending] = useState(false);
+  const [randomize, setRandomize] = useState(false);
   const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -60,19 +81,36 @@ export default function Integrations() {
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (!widgetId) return;
+
+    let finalProvider = provider;
+    let finalName = name;
+    let finalAmount = amount;
+    let finalMessage = message;
+
+    if (randomize) {
+      finalProvider = randomItem(PROVIDERS).value;
+      finalName = randomItem(DONOR_NAMES);
+      finalAmount = String(randomAmount());
+      finalMessage = randomItem(DONATION_MESSAGES);
+      setProvider(finalProvider);
+      setName(finalName);
+      setAmount(finalAmount);
+      setMessage(finalMessage);
+    }
+
     setSending(true);
     try {
       const result = await api.action(widgetId, 'test-donation', {
-        provider,
-        name,
-        amount: Number(amount),
-        message,
+        provider: finalProvider,
+        name: finalName,
+        amount: Number(finalAmount),
+        message: finalMessage,
       });
       setLast({
         ok: true,
-        text: `Донат отправлен. Остаток: ${result.state?.remaining ?? '—'} сек, собрано: ${result.state?.goalRaised ?? '—'}`,
+        text: `Донат отправлен: ${finalName}, ${finalAmount}, ${PROVIDERS.find((item) => item.value === finalProvider)?.label ?? finalProvider}`,
       });
-      toast(`Тестовый донат от ${PROVIDERS.find((item) => item.value === provider)?.label ?? provider}`);
+      toast(randomize ? 'Сгенерирован новый донат' : 'Тестовый донат отправлен');
     } catch (reason) {
       setLast({ ok: false, text: (reason as Error).message });
       toast((reason as Error).message, 'error');
@@ -129,6 +167,13 @@ export default function Integrations() {
 
         {timers.length > 0 ? (
           <form className="test-form" onSubmit={send}>
+            <Switch
+              checked={randomize}
+              onChange={setRandomize}
+              label="Генерация донатов"
+              help="При каждом нажатии подставляет случайного донора, площадку, сумму и сообщение."
+            />
+
             <div className="form-grid">
               <Field label="Виджет" htmlFor="test-widget">
                 <Select

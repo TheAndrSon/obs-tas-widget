@@ -1,0 +1,76 @@
+{
+  "id": "goal-bar",
+  "name": "Полоска доната",
+  "description": "Отдельная полоска цели: сумма донатов из выбранного таймера и своя шкала. Можно двигать как самостоятельный источник OBS.",
+  "version": 1,
+  "size": { "w": 960, "h": 260 },
+  "settings": [
+    {
+      "key": "source.widgetId",
+      "type": "widget",
+      "label": "Источник донатов",
+      "default": "",
+      "accepts": ["donate-timer"],
+      "help": "Таймер, из которого берётся сумма донатов."
+    },
+    {
+      "key": "goal.label",
+      "type": "text",
+      "label": "Подпись",
+      "default": "Цель"
+    },
+    {
+      "key": "goal.max",
+      "type": "number",
+      "label": "Шкала полоски",
+      "default": 10000,
+      "min": 1,
+      "step": 1,
+      "help": "Своя шкала, независимая от шкалы в таймере."
+    },
+    {
+      "key": "appearance.accent",
+      "type": "color",
+      "label": "Акцент",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.text",
+      "type": "color",
+      "label": "Цвет текста",
+      "default": "#F2EDE7"
+    },
+    {
+      "key": "appearance.glass",
+      "type": "range",
+      "label": "Стекло: прозрачность → матовость",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.tinted",
+      "type": "toggle",
+      "label": "Тонировать стекло цветом фона",
+      "default": true
+    },
+    {
+      "key": "appearance.tint",
+      "type": "color",
+      "label": "Цвет тонировки",
+      "default": "#17121F"
+    },
+    {
+      "key": "appearance.background",
+      "type": "toggle",
+      "label": "Фон виджета",
+      "default": true
+    }
+  ],
+  "actions": ["refresh"],
+  "obs": {
+    "shutdownWhenNotVisible": false,
+    "refreshOnScene": false
+  }
+}

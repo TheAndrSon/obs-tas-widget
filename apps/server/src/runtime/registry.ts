@@ -2,9 +2,11 @@ import type { WidgetManifest, WidgetRecord } from '@obs-widgets/core';
 import { DonateTimerRuntime } from './donateTimer.js';
 import type { RealtimeHub } from '../realtime.js';
 import type { JsonStore } from '../store.js';
+import type { WidgetRuntime } from './types.js';
+import { GoalBarRuntime, PriceTagRuntime } from './linkedWidgets.js';
 
 export class RuntimeRegistry {
-  private readonly runtimes = new Map<string, DonateTimerRuntime>();
+  private readonly runtimes = new Map<string, WidgetRuntime>();
 
   constructor(
     private readonly store: JsonStore,
@@ -12,20 +14,32 @@ export class RuntimeRegistry {
     private readonly manifests: Map<string, WidgetManifest>,
   ) {}
 
-  ensure(widget: WidgetRecord): DonateTimerRuntime | null {
-    if (widget.type !== 'donate-timer') return null;
+  ensure(widget: WidgetRecord): WidgetRuntime | null {
+    const existing = this.runtimes.get(widget.id);
+    if (existing) return existing;
+
     const manifest = this.manifests.get(widget.type);
     if (!manifest) return null;
-    let runtime = this.runtimes.get(widget.id);
-    if (!runtime) {
+
+    let runtime: WidgetRuntime;
+    const lookup = (id: string) => this.get(id);
+
+    if (widget.type === 'donate-timer') {
       runtime = new DonateTimerRuntime(widget, this.store, this.hub, manifest);
-      this.runtimes.set(widget.id, runtime);
-      runtime.start();
+    } else if (widget.type === 'price-tag') {
+      runtime = new PriceTagRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else if (widget.type === 'goal-bar') {
+      runtime = new GoalBarRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else {
+      return null;
     }
+
+    this.runtimes.set(widget.id, runtime);
+    runtime.start();
     return runtime;
   }
 
-  get(id: string): DonateTimerRuntime | undefined {
+  get(id: string): WidgetRuntime | undefined {
     return this.runtimes.get(id);
   }
 

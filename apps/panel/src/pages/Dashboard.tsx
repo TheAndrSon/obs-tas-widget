@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, LayoutGrid, Plus } from 'lucide-react';
-import { formatMoney, formatTimer } from '@obs-widgets/core';
+import {
+  formatMoney,
+  formatTimer,
+  type GoalBarState,
+  type PriceTagState,
+  type TimerPublicState,
+} from '@obs-widgets/core';
 import { api, type WidgetSummary } from '../api';
 import { Button, Card, EmptyState, PageHead, PageLoader, StatusChip, useToast } from '../components/ui';
 
 const TYPE_LABEL: Record<string, string> = {
-  'donate-timer': 'Донат-тикер',
+  'donate-timer': 'Таймер',
+  'price-tag': 'Цена за минуту',
+  'goal-bar': 'Полоска доната',
 };
 
 export default function Dashboard() {
@@ -16,17 +24,36 @@ export default function Dashboard() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api
-      .widgets()
-      .then(setWidgets)
-      .catch((reason: Error) => setError(reason.message));
+    let alive = true;
+    const load = () => {
+      api
+        .widgets()
+        .then((list) => {
+          if (alive) {
+            setWidgets(list);
+            setError('');
+          }
+        })
+        .catch((reason: Error) => {
+          if (alive) setError(reason.message);
+        });
+    };
+
+    load();
+    const interval = window.setInterval(load, 2000);
+    window.addEventListener('focus', load);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', load);
+    };
   }, []);
 
   return (
     <>
       <PageHead
         title="Дашборд"
-        subtitle="Добавленные виджеты и их состояние"
+        subtitle="Добавленные виджеты и их состояние в реальном времени"
         actions={
           <Button variant="primary" icon={<Plus size={18} />} onClick={() => navigate('/widgets')}>
             Добавить виджет
@@ -84,15 +111,23 @@ function WidgetCard({
   onOpen: () => void;
   onLink: () => Promise<void>;
 }) {
-  const state = widget.state;
-  const tone = !state ? 'muted' : state.remaining <= 0 ? 'danger' : state.running ? 'ok' : 'warn';
-  const label = !state
-    ? 'нет данных'
-    : state.remaining <= 0
-      ? 'время вышло'
-      : state.running
-        ? 'идёт'
-        : 'пауза';
+  const timer = widget.type === 'donate-timer' ? (widget.state as TimerPublicState | null) : null;
+  const price = widget.type === 'price-tag' ? (widget.state as PriceTagState | null) : null;
+  const goal = widget.type === 'goal-bar' ? (widget.state as GoalBarState | null) : null;
+
+  let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
+  let label = 'нет данных';
+
+  if (timer) {
+    tone = timer.remaining <= 0 ? 'danger' : timer.running ? 'ok' : 'warn';
+    label = timer.remaining <= 0 ? 'время вышло' : timer.running ? 'идёт' : 'пауза';
+  } else if (price) {
+    tone = price.price > 0 ? 'ok' : 'warn';
+    label = price.price > 0 ? 'активен' : 'нет источника';
+  } else if (goal) {
+    tone = 'ok';
+    label = 'активен';
+  }
 
   return (
     <article className="widget-card">
@@ -105,25 +140,55 @@ function WidgetCard({
           <StatusChip tone={tone}>{label}</StatusChip>
         </div>
 
-        <div className="widget-timer">{state ? formatTimer(state.remaining, state.timeFormat) : '—'}</div>
+        {timer ? (
+          <>
+            <div className="widget-timer">
+              {formatTimer(timer.remaining, timer.timeFormat)}
+            </div>
+            <div className="widget-meta">
+              <span>{formatMoney(timer.price, timer.currency)} / мин</span>
+              <span>
+                {formatMoney(timer.goalRaised, timer.currency)} из{' '}
+                {formatMoney(timer.goalMax, timer.currency)}
+              </span>
+            </div>
+            <div className="widget-bars">
+              <span className="mini-bar">
+                <i style={{ width: `${timer.timerBarPct}%` }} />
+              </span>
+              <span className="mini-bar mini-bar-goal">
+                <i style={{ width: `${timer.goalPct}%` }} />
+              </span>
+            </div>
+          </>
+        ) : null}
 
-        <div className="widget-meta">
-          <span>{state ? `${formatMoney(state.price, state.currency)} / мин` : '—'}</span>
-          <span>
-            {state
-              ? `${formatMoney(state.goalRaised, state.currency)} из ${formatMoney(state.goalMax, state.currency)}`
-              : '—'}
-          </span>
-        </div>
+        {price ? (
+          <>
+            <div className="widget-timer">{formatMoney(price.price, price.currency)}</div>
+            <div className="widget-meta">
+              <span>Цена за минуту</span>
+              <span>{price.label}</span>
+            </div>
+          </>
+        ) : null}
 
-        <div className="widget-bars">
-          <span className="mini-bar">
-            <i style={{ width: `${state?.timerBarPct ?? 0}%` }} />
-          </span>
-          <span className="mini-bar mini-bar-goal">
-            <i style={{ width: `${state?.goalPct ?? 0}%` }} />
-          </span>
-        </div>
+        {goal ? (
+          <>
+            <div className="widget-timer widget-timer-goal">
+              {formatMoney(goal.raised, goal.currency)}
+            </div>
+            <div className="widget-meta">
+              <span>{goal.label}</span>
+              <span>из {formatMoney(goal.goalMax, goal.currency)}</span>
+            </div>
+            <div className="widget-bars">
+              <span className="mini-bar mini-bar-goal">
+                <i style={{ width: `${goal.goalPct}%` }} />
+              </span>
+            </div>
+          </>
+        ) : null}
       </button>
 
       <footer className="widget-card-foot">

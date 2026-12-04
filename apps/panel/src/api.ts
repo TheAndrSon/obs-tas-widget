@@ -1,4 +1,4 @@
-import type { Donation, TimerPublicState, WidgetManifest } from '@obs-widgets/core';
+import type { Donation, DonationStats, WidgetManifest, WidgetPublicState } from '@obs-widgets/core';
 
 export type WidgetSummary = {
   id: string;
@@ -9,7 +9,7 @@ export type WidgetSummary = {
   url: string;
   createdAt: string;
   updatedAt: string;
-  state: TimerPublicState | null;
+  state: WidgetPublicState | null;
 };
 
 export type WidgetDetail = WidgetSummary & {
@@ -27,6 +27,15 @@ export type Me = {
 };
 
 export type DonationsResponse = { items: Donation[]; total: number };
+
+export type SystemEvent = {
+  id: string;
+  widgetId: string;
+  widgetName: string;
+  type: string;
+  payload: { message?: string; action?: string };
+  createdAt: string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -78,7 +87,7 @@ export const api = {
       body: '{}',
     }),
   action: (id: string, action: string, payload: Record<string, unknown> = {}) =>
-    request<{ ok: boolean; state?: TimerPublicState; error?: { message: string } }>(
+    request<{ ok: boolean; state?: WidgetPublicState; error?: { message: string } }>(
       `/api/widgets/${id}/actions/${action}`,
       { method: 'POST', body: JSON.stringify(payload) },
     ),
@@ -89,4 +98,10 @@ export const api = {
       method: 'POST',
       body: '{}',
     }),
+  historyDonations: (params: URLSearchParams) =>
+    request<DonationsResponse>(`/api/history/donations?${params.toString()}`),
+  historySystem: (limit = 100) =>
+    request<SystemEvent[]>(`/api/history/system?limit=${limit}`),
+  historyStats: (params: URLSearchParams) =>
+    request<DonationStats>(`/api/history/stats?${params.toString()}`),
 };

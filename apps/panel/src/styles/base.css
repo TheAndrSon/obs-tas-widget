@@ -762,34 +762,6 @@ button {
   font-size: 13px;
 }
 
-/* ---------------------------------------------------------------- stages */
-
-.stages {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.stage-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.stage-num {
-  width: 70px;
-  flex: none;
-  color: var(--text-3);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.stage-row .input {
-  height: 38px;
-}
-
 .copy-label {
   margin: 14px 0 6px;
   color: var(--text-3);
@@ -805,8 +777,35 @@ button {
 
 .time-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.segmented button {
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
 }
 
 /* ---------------------------------------------------------------- integrations */
@@ -879,6 +878,106 @@ button {
 
 .test-result.error {
   color: var(--danger);
+}
+
+/* ---------------------------------------------------------------- history */
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.chart-head .card-title {
+  margin-bottom: 4px;
+}
+
+.chart-head p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 190px;
+  padding: 8px 4px 26px;
+  border-bottom: 1px solid var(--outline);
+  overflow-x: auto;
+}
+
+.chart-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 14px;
+}
+
+.chart-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+}
+
+.chart-bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(
+    180deg,
+    var(--primary),
+    color-mix(in srgb, var(--primary) 35%, transparent)
+  );
+  transition: height 0.3s ease;
+}
+
+.chart-label {
+  color: var(--text-3);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.system-log {
+  display: flex;
+  flex-direction: column;
+}
+
+.system-row {
+  display: grid;
+  grid-template-columns: 110px 170px 1fr;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
+  font-size: 13px;
+}
+
+.system-row:last-child {
+  border-bottom: none;
+}
+
+.system-time {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.system-widget {
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-timer-goal {
+  font-size: 34px;
 }
 
 /* ---------------------------------------------------------------- chips */
@@ -2016,6 +2115,15 @@ button {
 
   .table {
     min-width: 720px;
+  }
+
+  .time-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .system-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
 }
 

@@ -11,7 +11,7 @@ export type SettingField =
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
   | (BaseSetting & { type: 'color'; default: string })
   | (BaseSetting & { type: 'schedule'; default: PriceRule[] })
-  | (BaseSetting & { type: 'stages'; default: number[] });
+  | (BaseSetting & { type: 'widget'; default: string; accepts?: string[] });
 
 export type PriceRuleOp = 'add' | 'percent' | 'set';
 export type PriceRuleKind = 'once' | 'daily' | 'weekly';
@@ -43,6 +43,7 @@ export type WidgetManifest = {
 export type Donation = {
   id: string;
   widgetId: string;
+  widgetName: string;
   userId: string;
   provider: string;
   externalId: string;
@@ -81,6 +82,14 @@ export type Envelope<T = unknown> = {
   payload: T;
 };
 
+export type WidgetAppearance = {
+  accent: string;
+  text: string;
+  glass: number;
+  tint: string;
+  tinted: boolean;
+};
+
 export type TimerPublicState = {
   remaining: number;
   paused: boolean;
@@ -91,13 +100,6 @@ export type TimerPublicState = {
   goalMax: number;
   goalEnabled: boolean;
   goalLabel: string;
-  goalStart: number;
-  goalEnd: number;
-  goalStageIndex: number;
-  goalStagesTotal: number;
-  goalPassed: number;
-  goalOverLimit: boolean;
-  goalShowStages: boolean;
   timerBarMax: number;
   timerBarPct: number;
   goalPct: number;
@@ -105,11 +107,35 @@ export type TimerPublicState = {
   timeFormat: 'hhmmss' | 'ddhhmmss';
   showTimerBar: boolean;
   showPrice: boolean;
+  priceX: number;
+  priceY: number;
   panelBackground: boolean;
   donationOverlay: boolean;
+  donationHold: number;
+  donationSpeed: number;
   endedMessage: string;
-  appearance: { accent: string; text: string; glass: number };
+  appearance: WidgetAppearance;
 };
+
+export type PriceTagState = {
+  price: number;
+  currency: string;
+  label: string;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type GoalBarState = {
+  raised: number;
+  goalMax: number;
+  goalPct: number;
+  label: string;
+  currency: string;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type WidgetPublicState = TimerPublicState | PriceTagState | GoalBarState;
 
 export type DonationEventPayload = {
   donationId: string;
@@ -134,7 +160,20 @@ export type DonationFilters = {
   month?: number;
   min?: number;
   max?: number;
+  provider?: string;
+  widgetId?: string;
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc' | 'name_asc';
   limit?: number;
   offset?: number;
+};
+
+export type DonationStatsPeriod = 'week' | 'month' | 'year';
+
+export type DonationStatBucket = { label: string; value: number; count: number };
+
+export type DonationStats = {
+  period: DonationStatsPeriod;
+  total: number;
+  count: number;
+  buckets: DonationStatBucket[];
 };

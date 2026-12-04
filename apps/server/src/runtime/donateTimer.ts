@@ -13,6 +13,7 @@ import {
 } from '@obs-widgets/core';
 import type { RealtimeHub } from '../realtime.js';
 import type { JsonStore } from '../store.js';
+import type { ActionResult, RuntimeState, WidgetRuntime } from './types.js';
 
 type TimerState = {
   remaining: number;
@@ -33,13 +34,7 @@ export type IncomingDonation = {
   occurredAt?: string;
 };
 
-export type ActionResult =
-  | { ok: true; state: TimerPublicState }
-  | { ok: false; error: { code: string; message: string } };
-
-const MAX_SCHEDULE_ITERATIONS = 365;
-
-export class DonateTimerRuntime {
+export class DonateTimerRuntime implements WidgetRuntime {
   private readonly widget: WidgetRecord;
   private readonly store: JsonStore;
   private readonly hub: RealtimeHub;
@@ -133,42 +128,7 @@ export class DonateTimerRuntime {
   publicState(): TimerPublicState {
     const remaining = Math.max(0, Math.round(this.state.remaining * 100) / 100);
     const goalRaised = Math.round(this.state.goalRaised * 100) / 100;
-    const singleGoal = Math.max(0, this.number('goal.max', 10_000));
-    const goalShowStages = this.bool('goal.showStages', false);
-    const rawStages = getPath(this.widget.config, 'goal.stages');
-    const stages = Array.isArray(rawStages)
-      ? [...new Set(rawStages.filter((value): value is number => typeof value === 'number' && value > 0))].sort(
-          (a, b) => a - b,
-        )
-      : [];
-
-    let goalStart = 0;
-    let goalEnd = singleGoal;
-    let goalPct = percent(goalRaised, singleGoal);
-    let goalStageIndex = 0;
-    let goalStagesTotal = 0;
-    let goalPassed = 0;
-    let goalOverLimit = false;
-
-    if (goalShowStages && stages.length > 0) {
-      goalStagesTotal = stages.length;
-      const index = stages.findIndex((stage) => goalRaised < stage);
-      if (index === -1) {
-        goalStageIndex = stages.length;
-        goalStart = stages.length > 1 ? (stages[stages.length - 2] ?? 0) : 0;
-        goalEnd = stages[stages.length - 1] ?? singleGoal;
-        goalPct = 100;
-        goalPassed = stages.length;
-        goalOverLimit = true;
-      } else {
-        goalStageIndex = index + 1;
-        goalStart = index > 0 ? (stages[index - 1] ?? 0) : 0;
-        goalEnd = stages[index] ?? singleGoal;
-        goalPct = percent(goalRaised - goalStart, goalEnd - goalStart);
-        goalPassed = index;
-      }
-    }
-
+    const goalMax = Math.max(0, this.number('goal.max', 10_000));
     const timerBarMax = Math.max(0, this.number('timer.timerBarMax', 86_400));
     const timeFormat = this.string('timer.timeFormat', 'hhmmss') === 'ddhhmmss' ? 'ddhhmmss' : 'hhmmss';
 
@@ -179,30 +139,29 @@ export class DonateTimerRuntime {
       price: this.state.currentPrice,
       currency: this.currency,
       goalRaised,
-      goalMax: goalEnd,
+      goalMax,
       goalEnabled: getPath(this.widget.config, 'goal.enabled') !== false,
       goalLabel: this.string('goal.label', 'Цель'),
-      goalStart,
-      goalEnd,
-      goalStageIndex,
-      goalStagesTotal,
-      goalPassed,
-      goalOverLimit,
-      goalShowStages,
       timerBarMax,
       timerBarPct: percent(remaining, timerBarMax),
-      goalPct,
+      goalPct: percent(goalRaised, goalMax),
       totalDonated: goalRaised,
       timeFormat,
       showTimerBar: this.bool('timer.showBar', true),
-      showPrice: this.bool('appearance.showPrice', false),
+      showPrice: this.bool('timer.showPrice', this.bool('appearance.showPrice', false)),
+      priceX: this.number('appearance.priceX', 4),
+      priceY: this.number('appearance.priceY', 6),
       panelBackground: this.bool('appearance.background', true),
       donationOverlay: this.bool('appearance.donationOverlay', true),
+      donationHold: this.number('appearance.donationHold', 2.7),
+      donationSpeed: this.number('appearance.donationSpeed', 320),
       endedMessage: this.string('messages.ended', 'время вышло!'),
       appearance: {
         accent: this.string('appearance.accent', '#A78BFA'),
         text: this.string('appearance.text', '#F2EDE7'),
         glass: this.number('appearance.glass', 0.55),
+        tint: this.string('appearance.tint', '#17121F'),
+        tinted: this.bool('appearance.tinted', true),
       },
     };
   }
@@ -351,6 +310,7 @@ export class DonateTimerRuntime {
 
     const donation = this.store.addDonation({
       widgetId: this.widget.id,
+      widgetName: this.widget.name,
       userId: this.widget.userId,
       provider: input.provider,
       externalId: input.externalId,
@@ -484,6 +444,10 @@ export class DonateTimerRuntime {
         if (!result.ok) {
           return { ok: false, error: { code: 'VALIDATION', message: result.error ?? 'Не удалось' } };
         }
+        this.store.addEvent(this.widget.id, 'system', {
+          action: 'test-donation',
+          message: `Тестовый донат: ${result.donation?.donorName ?? 'Тестер'} — ${result.donation?.amount ?? amount}`,
+        });
         return { ok: true, state: this.publicState() };
       }
       case 'replay-donation': {
@@ -496,10 +460,45 @@ export class DonateTimerRuntime {
         return { ok: false, error: { code: 'NOT_FOUND', message: `Неизвестное действие: ${action}` } };
     }
 
+    this.logSystem(action, payload);
     this.broadcastState(true);
     this.dirty = true;
     await this.saveState();
     return { ok: true, state: this.publicState() };
+  }
+
+  private logSystem(action: string, payload: Record<string, unknown>): void {
+    let message = '';
+    switch (action) {
+      case 'add-time': {
+        const seconds = Number(payload.seconds) || 0;
+        message = seconds >= 0 ? `Добавлено ${seconds} сек` : `Убрано ${Math.abs(seconds)} сек`;
+        break;
+      }
+      case 'pause':
+        message = 'Таймер поставлен на паузу';
+        break;
+      case 'resume':
+        message = 'Таймер запущен';
+        break;
+      case 'reset':
+        message = `Время установлено: ${payload.seconds ?? this.initialSeconds} сек`;
+        break;
+      case 'reset-goal':
+        message = 'Полоска донатов сброшена';
+        break;
+      case 'set-price':
+        message = `Новая цена минуты: ${payload.price}`;
+        break;
+      case 'reset-price':
+        message = 'Цена пересчитана от базовой';
+        break;
+      default:
+        message = '';
+    }
+    if (message) {
+      this.store.addEvent(this.widget.id, 'system', { action, message });
+    }
   }
 
   async updateConfig(patch: Record<string, unknown>): Promise<TimerPublicState> {

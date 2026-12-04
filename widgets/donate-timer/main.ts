@@ -1,6 +1,14 @@
 type TimeFormat = 'hhmmss' | 'ddhhmmss';
 type ViewMode = 'full' | 'price' | 'goal';
 
+type WidgetAppearance = {
+  accent: string;
+  text: string;
+  glass: number;
+  tint: string;
+  tinted: boolean;
+};
+
 type WidgetState = {
   remaining: number;
   paused: boolean;
@@ -11,22 +19,19 @@ type WidgetState = {
   goalMax: number;
   goalEnabled: boolean;
   goalLabel: string;
-  goalStart: number;
-  goalEnd: number;
-  goalStageIndex: number;
-  goalStagesTotal: number;
-  goalPassed: number;
-  goalOverLimit: boolean;
-  goalShowStages: boolean;
   timerBarMax: number;
   goalPct: number;
   timeFormat: TimeFormat;
   showTimerBar: boolean;
   showPrice: boolean;
+  priceX: number;
+  priceY: number;
   panelBackground: boolean;
   donationOverlay: boolean;
+  donationHold: number;
+  donationSpeed: number;
   endedMessage: string;
-  appearance: { accent: string; text: string; glass: number };
+  appearance: WidgetAppearance;
 };
 
 type DonationPayload = {
@@ -51,7 +56,9 @@ const search = new URLSearchParams(location.search);
 const viewParam = search.get('view');
 const viewMode: ViewMode =
   viewParam === 'price' || viewParam === 'goal' ? viewParam : 'full';
-const sceneBackdrop = location.pathname.startsWith('/preview/') || search.get('scene') === '1';
+const isPreview = location.pathname.startsWith('/preview/');
+const sceneBackdrop = isPreview || search.get('scene') === '1';
+const demoMode = isPreview || search.get('demo') === '1';
 
 const panel = document.querySelector<HTMLElement>('.panel')!;
 const priceEl = document.getElementById('price')!;
@@ -63,7 +70,6 @@ const priceCurrency = document.getElementById('priceCurrency')!;
 const timerFill = document.getElementById('timerFill')!;
 const goalEl = document.getElementById('goal')!;
 const goalLabel = document.getElementById('goalLabel')!;
-const goalStage = document.getElementById('goalStage')!;
 const goalValue = document.getElementById('goalValue')!;
 const goalFill = document.getElementById('goalFill')!;
 const timerEvent = document.getElementById('timerEvent')!;
@@ -82,7 +88,6 @@ let baseTimestamp = performance.now();
 let running = false;
 
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
-const isPreview = location.pathname.startsWith('/preview/');
 const eventQueue: DonationPayload[] = [];
 let eventBusy = false;
 
@@ -96,23 +101,25 @@ const PREVIEW_STATE: WidgetState = {
   goalMax: 10000,
   goalEnabled: true,
   goalLabel: 'Цель',
-  goalStart: 0,
-  goalEnd: 10000,
-  goalStageIndex: 0,
-  goalStagesTotal: 0,
-  goalPassed: 0,
-  goalOverLimit: false,
-  goalShowStages: false,
   timerBarMax: 86400,
   goalPct: 32.5,
   timeFormat: 'hhmmss',
   showTimerBar: true,
   showPrice: false,
+  priceX: 4,
+  priceY: 6,
   panelBackground: true,
   donationOverlay: true,
+  donationHold: 2.7,
+  donationSpeed: 320,
   endedMessage: 'время вышло!',
-  appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55 },
+  appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55, tint: '#17121F', tinted: true },
 };
+
+const DEMO_DONATIONS: DonationPayload[] = [
+  { donationId: 'demo-1', name: 'Nikita', amount: 500, currency: 'RUB', seconds: 600, counted: true },
+  { donationId: 'demo-2', name: 'Mira', amount: 150, currency: 'RUB', seconds: 180, counted: true },
+];
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -146,20 +153,18 @@ function percent(value: number, max: number): number {
   return Math.min(100, Math.max(0, (value / max) * 100));
 }
 
-function applyAppearance(appearance: WidgetState['appearance']): void {
+function applyAppearance(appearance: WidgetAppearance): void {
   const root = document.documentElement.style;
   if (appearance.accent) root.setProperty('--accent', appearance.accent);
   if (appearance.text) root.setProperty('--text', appearance.text);
-  if (typeof appearance.glass === 'number') root.setProperty('--glass', String(appearance.glass));
-}
-
-function stageText(next: WidgetState): string {
-  if (!next.goalShowStages || next.goalStagesTotal === 0) return '';
-  const index = Math.min(next.goalStageIndex, next.goalStagesTotal);
-  let text = `Этап ${index} из ${next.goalStagesTotal}`;
-  if (next.goalPassed > 0) text += ` · пройдено ${next.goalPassed}`;
-  if (next.goalOverLimit) text += ' · сверх';
-  return text;
+  if (typeof appearance.glass === 'number') {
+    const glass = Math.min(1, Math.max(0, appearance.glass));
+    const tinted = appearance.tinted !== false;
+    const alpha = tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16;
+    root.setProperty('--glass-alpha', String(alpha));
+    root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
+    root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
+  }
 }
 
 function applyState(next: WidgetState): void {
@@ -169,13 +174,17 @@ function applyState(next: WidgetState): void {
   running = next.running;
   applyAppearance(next.appearance);
 
+  const root = document.documentElement.style;
+  root.setProperty('--price-x', String(next.priceX ?? 4));
+  root.setProperty('--price-y', String(next.priceY ?? 6));
+  root.setProperty('--event-speed', `${next.donationSpeed ?? 320}ms`);
+
   priceValue.textContent = formatAmount(next.price);
   priceCurrency.textContent = symbol(next.currency);
 
   const money = symbol(next.currency);
   goalLabel.textContent = next.goalLabel;
-  goalValue.textContent = `${formatAmount(next.goalRaised)} / ${formatAmount(next.goalEnd)} ${money}`;
-  goalStage.textContent = stageText(next);
+  goalValue.textContent = `${formatAmount(next.goalRaised)} / ${formatAmount(next.goalMax)} ${money}`;
   goalFill.style.width = `${next.goalPct}%`;
 
   priceEl.hidden = viewMode === 'price' ? false : viewMode === 'full' ? !next.showPrice : true;
@@ -262,11 +271,12 @@ function nextEvent(): void {
   void timerEvent.offsetWidth;
   panel.classList.add('eventing');
 
+  const hold = Math.max(1000, (state?.donationHold ?? 2.7) * 1000);
   window.setTimeout(() => {
     panel.classList.remove('eventing');
     timerEvent.hidden = true;
-    window.setTimeout(nextEvent, 180);
-  }, 2700);
+    window.setTimeout(nextEvent, 200);
+  }, hold);
 }
 
 function enqueueEvent(payload: DonationPayload): void {
@@ -288,6 +298,62 @@ function handleEvent(payload: { kind: string; data: unknown }): void {
     window.location.reload();
   }
 }
+
+function getPath(source: Record<string, unknown>, path: string): unknown {
+  return path.split('.').reduce<unknown>((acc, key) => {
+    if (acc && typeof acc === 'object' && !Array.isArray(acc)) {
+      return (acc as Record<string, unknown>)[key];
+    }
+    return undefined;
+  }, source);
+}
+
+function applyPreviewConfig(config: Record<string, unknown>): void {
+  if (!state) return;
+  const glass = getPath(config, 'appearance.glass');
+  const tint = getPath(config, 'appearance.tint');
+  const tinted = getPath(config, 'appearance.tinted');
+  const accent = getPath(config, 'appearance.accent');
+  const text = getPath(config, 'appearance.text');
+  const background = getPath(config, 'appearance.background');
+  const showPrice = getPath(config, 'timer.showPrice');
+  const priceX = getPath(config, 'appearance.priceX');
+  const priceY = getPath(config, 'appearance.priceY');
+  const duration = getPath(config, 'appearance.donationHold');
+  const speed = getPath(config, 'appearance.donationSpeed');
+  const donationOverlay = getPath(config, 'appearance.donationOverlay');
+  const format = getPath(config, 'timer.timeFormat');
+  const showBar = getPath(config, 'timer.showBar');
+
+  const next: WidgetState = {
+    ...state,
+    panelBackground: typeof background === 'boolean' ? background : state.panelBackground,
+    showPrice: typeof showPrice === 'boolean' ? showPrice : state.showPrice,
+    priceX: typeof priceX === 'number' ? priceX : state.priceX,
+    priceY: typeof priceY === 'number' ? priceY : state.priceY,
+    donationHold: typeof duration === 'number' ? duration : state.donationHold,
+    donationSpeed: typeof speed === 'number' ? speed : state.donationSpeed,
+    donationOverlay:
+      typeof donationOverlay === 'boolean' ? donationOverlay : state.donationOverlay,
+    timeFormat: format === 'ddhhmmss' ? 'ddhhmmss' : format === 'hhmmss' ? 'hhmmss' : state.timeFormat,
+    showTimerBar: typeof showBar === 'boolean' ? showBar : state.showTimerBar,
+    appearance: {
+      ...state.appearance,
+      accent: typeof accent === 'string' ? accent : state.appearance.accent,
+      text: typeof text === 'string' ? text : state.appearance.text,
+      glass: typeof glass === 'number' ? glass : state.appearance.glass,
+      tint: typeof tint === 'string' ? tint : state.appearance.tint,
+      tinted: typeof tinted === 'boolean' ? tinted : state.appearance.tinted,
+    },
+  };
+  applyState(next);
+}
+
+window.addEventListener('message', (event) => {
+  const data = event.data as { type?: string; config?: Record<string, unknown>; payload?: DonationPayload };
+  if (data?.type === 'preview-config' && data.config) applyPreviewConfig(data.config);
+  if (data?.type === 'preview-donation' && data.payload) enqueueEvent(data.payload);
+});
 
 let socket: WebSocket | null = null;
 let retry = 1000;
@@ -323,7 +389,7 @@ function connect(): void {
     }
     if (message.type === 'hello') {
       const payload = message.payload as {
-        config: { appearance?: WidgetState['appearance'] };
+        config: { appearance?: WidgetAppearance };
         state: WidgetState;
       };
       if (payload.config?.appearance) applyAppearance(payload.config.appearance);
@@ -348,23 +414,25 @@ function connect(): void {
   };
 }
 
+function startDemo(): void {
+  let index = 0;
+  const fire = () => {
+    enqueueEvent(DEMO_DONATIONS[index % DEMO_DONATIONS.length]!);
+    index += 1;
+    window.setTimeout(fire, 9500);
+  };
+  window.setTimeout(fire, 1500);
+}
+
 if (isPreview) {
   setStatus('online');
   applyState(PREVIEW_STATE);
-  window.setTimeout(() => {
-    enqueueEvent({
-      donationId: 'preview-1',
-      name: 'Nikita',
-      amount: 100,
-      currency: 'RUB',
-      seconds: 120,
-      counted: true,
-    });
-  }, 1200);
+  startDemo();
 } else if (!token) {
   setStatus('offline');
 } else {
   connect();
+  if (demoMode) startDemo();
 }
 
-console.info('[donate-timer] token:', token, 'view:', viewMode);
+console.info('[donate-timer] token:', token, 'view:', viewMode, 'demo:', demoMode);

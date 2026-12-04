@@ -10,6 +10,7 @@ import {
 } from '@obs-widgets/core';
 import { BASE_URL, LOCAL_USER_ID, PUBLIC_DIR } from './config.js';
 import type { RealtimeHub } from './realtime.js';
+import { DonateTimerRuntime } from './runtime/donateTimer.js';
 import type { RuntimeRegistry } from './runtime/registry.js';
 import type { JsonStore } from './store.js';
 
@@ -69,6 +70,20 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     }
     const manifest = manifests.get(type)!;
     const config = defaultsConfig(manifest);
+    if (type !== 'donate-timer') {
+      const timer = store
+        .listWidgets(LOCAL_USER_ID)
+        .find((widget) => widget.type === 'donate-timer');
+      if (!timer) {
+        return reply.code(400).send({
+          ok: false,
+          error: { code: 'VALIDATION', message: 'Сначала добавьте таймер, потом этот виджет' },
+        });
+      }
+      const source = (config.source as Record<string, unknown> | undefined) ?? {};
+      source.widgetId = timer.id;
+      config.source = source;
+    }
     const widget = store.createWidget({
       userId: LOCAL_USER_ID,
       type,
@@ -77,6 +92,10 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
       state: initialState(config),
     });
     runtimes.ensure(widget);
+    store.addEvent(widget.id, 'system', {
+      action: 'create',
+      message: `Создан виджет «${widget.name}»`,
+    });
     await store.persist();
     return reply.code(201).send(widgetView(widget, deps));
   });
@@ -103,7 +122,14 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
       config?: Record<string, unknown>;
     };
     if (typeof body.name === 'string' && body.name.trim()) {
-      store.updateWidget(id, { name: body.name.trim() });
+      const nextName = body.name.trim();
+      if (nextName !== widget.name) {
+        store.addEvent(id, 'system', {
+          action: 'rename',
+          message: `Название изменено: «${widget.name}» → «${nextName}»`,
+        });
+      }
+      store.updateWidget(id, { name: nextName });
     }
     if (typeof body.enabled === 'boolean') {
       store.updateWidget(id, { enabled: body.enabled });
@@ -121,9 +147,14 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
 
   app.delete('/api/widgets/:id', async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
-    if (!store.getWidget(id)) {
+    const widget = store.getWidget(id);
+    if (!widget) {
       return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
     }
+    store.addEvent(id, 'system', {
+      action: 'delete',
+      message: `Виджет «${widget.name}» удалён`,
+    });
     runtimes.remove(id);
     store.deleteWidget(id);
     await store.persist();
@@ -177,7 +208,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     if (!widget) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Виджет не найден' } });
     const runtime = runtimes.ensure(widget);
     if (!runtime) return reply.code(409).send({ ok: false, error: { code: 'CONFLICT', message: 'Виджет не поддерживается' } });
-    const result = await runtime.replay(donationId);
+    const result = await runtime.applyAction('replay-donation', { donationId });
     return reply.code(result.ok ? 200 : 404).send(result);
   });
 
@@ -185,6 +216,40 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     const { id } = request.params as { id: string };
     const query = request.query as { limit?: string };
     return store.listEvents(id, numberParam(query.limit) ?? 50);
+  });
+
+  app.get('/api/history/donations', async (request: FastifyRequest) => {
+    const query = request.query as Record<string, string | undefined>;
+    return store.listAllDonations({
+      q: query.q,
+      from: query.from,
+      to: query.to,
+      period: query.period as DonationFilters['period'],
+      weekday: numberParam(query.weekday),
+      month: numberParam(query.month),
+      min: numberParam(query.min),
+      max: numberParam(query.max),
+      provider: query.provider,
+      widgetId: query.widgetId,
+      sort: query.sort as DonationFilters['sort'],
+      limit: numberParam(query.limit),
+      offset: numberParam(query.offset),
+    });
+  });
+
+  app.get('/api/history/system', async (request: FastifyRequest) => {
+    const query = request.query as { limit?: string };
+    return store.listSystemEvents(numberParam(query.limit) ?? 100);
+  });
+
+  app.get('/api/history/stats', async (request: FastifyRequest) => {
+    const query = request.query as Record<string, string | undefined>;
+    const period =
+      query.period === 'month' || query.period === 'year' ? query.period : 'week';
+    return store.donationStats(period, {
+      provider: query.provider,
+      widgetId: query.widgetId,
+    });
   });
 
   // ------------------------------------------------------------- widget public
@@ -273,7 +338,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     const amount = Number(body.amount ?? body.sum ?? body.price ?? 0);
     const externalId = String(body.id ?? body.donation_id ?? `wh-${Date.now()}-${randomBytes(4).toString('hex')}`);
     const runtime = runtimes.ensure(widget);
-    if (!runtime) return reply.code(409).send({ ok: false });
+    if (!(runtime instanceof DonateTimerRuntime)) return reply.code(409).send({ ok: false });
 
     const result = await runtime.applyDonation({
       provider: 'webhook',

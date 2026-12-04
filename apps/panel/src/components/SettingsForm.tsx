@@ -8,9 +8,10 @@ import {
 } from '@obs-widgets/core';
 import { Button, Card, ColorField, Field, RangeField, Select, Switch, TextArea, TextInput } from './ui';
 import { ScheduleEditor } from './ScheduleEditor';
-import { StagesEditor } from './StagesEditor';
 
 const GROUP_TITLES: Record<string, string> = {
+  source: 'Источник',
+  label: 'Подпись',
   timer: 'Таймер',
   price: 'Цена и расписание',
   goal: 'Полоска донатов',
@@ -19,7 +20,7 @@ const GROUP_TITLES: Record<string, string> = {
   sources: 'Источники',
 };
 
-const GROUP_ORDER = ['timer', 'price', 'goal', 'appearance', 'messages', 'sources'];
+const GROUP_ORDER = ['source', 'label', 'timer', 'price', 'goal', 'appearance', 'messages', 'sources'];
 
 export function SettingsForm({
   manifest,
@@ -27,12 +28,16 @@ export function SettingsForm({
   saving,
   onSave,
   groups: visibleGroups,
+  widgets = [],
+  onDraftChange,
 }: {
   manifest: WidgetManifest;
   config: Record<string, unknown>;
   saving: boolean;
   onSave: (config: Record<string, unknown>) => void | Promise<void>;
   groups?: string[];
+  widgets?: Array<{ id: string; name: string; type: string }>;
+  onDraftChange?: (config: Record<string, unknown>) => void;
 }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(() => structuredClone(config));
   const [dirty, setDirty] = useState(false);
@@ -41,6 +46,10 @@ export function SettingsForm({
     setDraft(structuredClone(config));
     setDirty(false);
   }, [config]);
+
+  useEffect(() => {
+    if (dirty) onDraftChange?.(draft);
+  }, [draft, dirty]);
 
   const groups = useMemo(() => {
     const map = new Map<string, SettingField[]>();
@@ -167,17 +176,27 @@ export function SettingsForm({
             {field.help ? <p className="field-help">{field.help}</p> : null}
           </div>
         );
-      case 'stages':
-        return (
-          <div key={field.key} className="field field-wide">
-            <span className="field-label">{field.label}</span>
-            <StagesEditor
-              value={(value as number[] | undefined) ?? field.default}
-              onChange={(stages) => setValue(field.key, stages)}
-            />
-            {field.help ? <p className="field-help">{field.help}</p> : null}
-          </div>
+      case 'widget': {
+        const options = widgets.filter(
+          (widget) => !field.accepts || field.accepts.includes(widget.type),
         );
+        return (
+          <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
+            <Select
+              id={field.key}
+              value={String(value ?? field.default)}
+              onChange={(event) => setValue(field.key, event.target.value)}
+            >
+              <option value="">Не выбран</option>
+              {options.map((widget) => (
+                <option key={widget.id} value={widget.id}>
+                  {widget.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        );
+      }
       default:
         return null;
     }

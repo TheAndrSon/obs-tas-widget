@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -19,7 +19,13 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { formatMoney, formatTimer } from '@obs-widgets/core';
+import {
+  formatMoney,
+  formatTimer,
+  type GoalBarState,
+  type PriceTagState,
+  type TimerPublicState,
+} from '@obs-widgets/core';
 import { api, type WidgetDetail } from '../api';
 import { DonationHistory } from '../components/DonationHistory';
 import { SettingsForm } from '../components/SettingsForm';
@@ -40,8 +46,18 @@ import {
 
 type View = 'menu' | 'logic' | 'design' | 'donations';
 
-const LOGIC_GROUPS = ['timer', 'price', 'goal', 'messages'];
+const LOGIC_GROUPS: Record<string, string[]> = {
+  'donate-timer': ['timer', 'price', 'goal', 'messages'],
+  'price-tag': ['source', 'label'],
+  'goal-bar': ['source', 'goal'],
+};
 const DESIGN_GROUPS = ['appearance'];
+
+const PREVIEW_DONATIONS = [
+  { donationId: 'preview-1', name: 'Nikita', amount: 500, currency: 'RUB', seconds: 600, counted: true },
+  { donationId: 'preview-2', name: 'Mira', amount: 150, currency: 'RUB', seconds: 180, counted: true },
+  { donationId: 'preview-3', name: 'Kasper', amount: 1000, currency: 'RUB', seconds: 1200, counted: true },
+];
 
 const VIEW_TITLE: Record<Exclude<View, 'menu'>, string> = {
   logic: 'Логика',
@@ -65,9 +81,14 @@ export default function WidgetPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [nameDraft, setNameDraft] = useState('');
+  const [timeDays, setTimeDays] = useState('0');
   const [timeHours, setTimeHours] = useState('0');
   const [timeMinutes, setTimeMinutes] = useState('0');
   const [timeSeconds, setTimeSeconds] = useState('0');
+  const [timeMode, setTimeMode] = useState<'set' | 'add'>('set');
+  const [allWidgets, setAllWidgets] = useState<Array<{ id: string; name: string; type: string }>>([]);
+  const [donationIndex, setDonationIndex] = useState(0);
+  const previewRef = useRef<HTMLIFrameElement | null>(null);
   const [testName, setTestName] = useState('Тестер');
   const [testAmount, setTestAmount] = useState('100');
   const [testMessage, setTestMessage] = useState('');
@@ -75,10 +96,16 @@ export default function WidgetPage() {
   useEffect(() => {
     setView('menu');
     api
+      .widgets()
+      .then((list) =>
+        setAllWidgets(list.map(({ id: widgetId, name, type }) => ({ id: widgetId, name, type }))),
+      )
+      .catch(() => undefined);
+    api
       .widget(id)
       .then((widget) => {
         setDetail(widget);
-        setTestAmount(String(widget.state?.price ?? 100));
+        setTestAmount(String((widget.state as { price?: number } | null)?.price ?? 100));
       })
       .catch((reason: Error) => setError(reason.message));
   }, [id]);
@@ -139,10 +166,13 @@ export default function WidgetPage() {
   };
 
   const openTime = () => {
-    const total = Math.max(0, Math.floor(state?.remaining ?? 0));
-    setTimeHours(String(Math.floor(total / 3600)));
+    const timer = detail?.type === 'donate-timer' ? (detail.state as TimerPublicState | null) : null;
+    const total = Math.max(0, Math.floor(timer?.remaining ?? 0));
+    setTimeDays(String(Math.floor(total / 86_400)));
+    setTimeHours(String(Math.floor((total % 86_400) / 3600)));
     setTimeMinutes(String(Math.floor((total % 3600) / 60)));
     setTimeSeconds(String(total % 60));
+    setTimeMode('set');
     setTimeOpen(true);
   };
 
@@ -163,6 +193,16 @@ export default function WidgetPage() {
     } catch (reason) {
       toast((reason as Error).message, 'error');
     }
+  };
+
+  const sendPreviewConfig = (config: Record<string, unknown>) => {
+    previewRef.current?.contentWindow?.postMessage({ type: 'preview-config', config }, '*');
+  };
+
+  const triggerPreviewDonation = () => {
+    const payload = PREVIEW_DONATIONS[donationIndex % PREVIEW_DONATIONS.length]!;
+    setDonationIndex((index) => index + 1);
+    previewRef.current?.contentWindow?.postMessage({ type: 'preview-donation', payload }, '*');
   };
 
   const rotateToken = async () => {    if (!window.confirm('Старая ссылка перестанет работать. Продолжить?')) return;
@@ -197,15 +237,22 @@ export default function WidgetPage() {
 
   if (!detail) return <PageLoader />;
 
-  const state = detail.state;
-  const tone = !state ? 'muted' : state.remaining <= 0 ? 'danger' : state.running ? 'ok' : 'warn';
-  const label = !state
-    ? 'нет данных'
-    : state.remaining <= 0
-      ? 'время вышло'
-      : state.running
-        ? 'идёт'
-        : 'пауза';
+  const timer = detail.type === 'donate-timer' ? (detail.state as TimerPublicState | null) : null;
+  const priceTag = detail.type === 'price-tag' ? (detail.state as PriceTagState | null) : null;
+  const goalBar = detail.type === 'goal-bar' ? (detail.state as GoalBarState | null) : null;
+
+  let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
+  let label = 'нет данных';
+  if (timer) {
+    tone = timer.remaining <= 0 ? 'danger' : timer.running ? 'ok' : 'warn';
+    label = timer.remaining <= 0 ? 'время вышло' : timer.running ? 'идёт' : 'пауза';
+  } else if (priceTag) {
+    tone = priceTag.price > 0 ? 'ok' : 'warn';
+    label = priceTag.price > 0 ? 'активен' : 'нет источника';
+  } else if (goalBar) {
+    tone = 'ok';
+    label = 'активен';
+  }
   const shutdown = detail.manifest.obs?.shutdownWhenNotVisible;
 
   const back =
@@ -247,97 +294,136 @@ export default function WidgetPage() {
       {view === 'menu' ? (
         <>
           <Card className="summary-card">
-            <div className="summary-top">
-              <div>
+            {timer ? (
+              <>
+                <div className="summary-top">
+                  <div>
+                    <div className="summary-timer">
+                      {formatTimer(timer.remaining, timer.timeFormat)}
+                    </div>
+                    <div className="summary-price">
+                      {formatMoney(timer.price, timer.currency)} / мин
+                    </div>
+                  </div>
+                </div>
+                <div className="summary-meta">
+                  <span>Полоска донатов</span>
+                  <span>
+                    {formatMoney(timer.goalRaised, timer.currency)} из{' '}
+                    {formatMoney(timer.goalMax, timer.currency)}
+                  </span>
+                </div>
+                <div className="widget-bars">
+                  <span className="mini-bar">
+                    <i style={{ width: `${timer.timerBarPct}%` }} />
+                  </span>
+                  <span className="mini-bar mini-bar-goal">
+                    <i style={{ width: `${timer.goalPct}%` }} />
+                  </span>
+                </div>
+              </>
+            ) : null}
+
+            {priceTag ? (
+              <>
+                <div className="summary-timer">{formatMoney(priceTag.price, priceTag.currency)}</div>
+                <div className="summary-price">{priceTag.label}</div>
+                <div className="summary-meta">
+                  <span>Источник</span>
+                  <span>{priceTag.price > 0 ? 'цена получена' : 'выберите таймер в логике'}</span>
+                </div>
+              </>
+            ) : null}
+
+            {goalBar ? (
+              <>
                 <div className="summary-timer">
-                  {state ? formatTimer(state.remaining, state.timeFormat) : '—'}
+                  {formatMoney(goalBar.raised, goalBar.currency)}
                 </div>
                 <div className="summary-price">
-                  {state ? `${formatMoney(state.price, state.currency)} / мин` : '—'}
+                  {goalBar.label} · из {formatMoney(goalBar.goalMax, goalBar.currency)}
                 </div>
+                <div className="widget-bars">
+                  <span className="mini-bar mini-bar-goal">
+                    <i style={{ width: `${goalBar.goalPct}%` }} />
+                  </span>
+                </div>
+              </>
+            ) : null}
+          </Card>
+
+          {timer ? (
+            <Card className="control-card">
+              <div className="control-bar">
+                <Button
+                  variant={timer.running ? 'secondary' : 'primary'}
+                  icon={timer.running ? <Pause size={16} /> : <Play size={16} />}
+                  disabled={busy !== null || (!timer.running && timer.remaining <= 0)}
+                  onClick={() => void run(timer.running ? 'pause' : 'resume')}
+                >
+                  {timer.running ? 'Пауза' : 'Пуск'}
+                </Button>
+
+                <span className="control-sep" />
+
+                <Button
+                  icon={<Minus size={16} />}
+                  disabled={busy !== null}
+                  onClick={() => void run('add-time', { seconds: -60 })}
+                >
+                  1 мин
+                </Button>
+                <Button
+                  icon={<Plus size={16} />}
+                  disabled={busy !== null}
+                  onClick={() => void run('add-time', { seconds: 60 })}
+                >
+                  1 мин
+                </Button>
+                <Button
+                  icon={<RotateCcw size={16} />}
+                  disabled={busy !== null}
+                  onClick={() => void run('reset')}
+                >
+                  Сброс
+                </Button>
+                <Button icon={<Clock size={16} />} onClick={openTime}>
+                  Время
+                </Button>
+                <Button icon={<FlaskConical size={16} />} onClick={() => setTestOpen(true)}>
+                  Тест-донат
+                </Button>
               </div>
-            </div>
-
-            <div className="summary-meta">
-              <span>Полоска донатов</span>
-              <span>
-                {state
-                  ? `${formatMoney(state.goalRaised, state.currency)} из ${formatMoney(state.goalMax, state.currency)}`
-                  : '—'}
-              </span>
-            </div>
-            <div className="widget-bars">
-              <span className="mini-bar">
-                <i style={{ width: `${state?.timerBarPct ?? 0}%` }} />
-              </span>
-              <span className="mini-bar mini-bar-goal">
-                <i style={{ width: `${state?.goalPct ?? 0}%` }} />
-              </span>
-            </div>
-          </Card>
-
-          <Card className="control-card">
-            <div className="control-bar">
-              <Button
-                variant={state?.running ? 'secondary' : 'primary'}
-                icon={state?.running ? <Pause size={16} /> : <Play size={16} />}
-                disabled={busy !== null || (!state?.running && (state?.remaining ?? 0) <= 0)}
-                onClick={() => void run(state?.running ? 'pause' : 'resume')}
-              >
-                {state?.running ? 'Пауза' : 'Пуск'}
-              </Button>
-
-              <span className="control-sep" />
-
-              <Button
-                icon={<Minus size={16} />}
-                disabled={busy !== null}
-                onClick={() => void run('add-time', { seconds: -60 })}
-              >
-                1 мин
-              </Button>
-              <Button
-                icon={<Plus size={16} />}
-                disabled={busy !== null}
-                onClick={() => void run('add-time', { seconds: 60 })}
-              >
-                1 мин
-              </Button>
-              <Button
-                icon={<RotateCcw size={16} />}
-                disabled={busy !== null}
-                onClick={() => void run('reset')}
-              >
-                Сброс
-              </Button>
-              <Button icon={<Clock size={16} />} onClick={openTime}>
-                Время
-              </Button>
-              <Button icon={<FlaskConical size={16} />} onClick={() => setTestOpen(true)}>
-                Тест-донат
-              </Button>
-            </div>
-          </Card>
+            </Card>
+          ) : null}
 
           <div className="menu-grid">
             <MenuCard
               icon={<SlidersHorizontal size={20} />}
               title="Логика"
-              text="Таймер, цена и полоска"
+              text={
+                timer
+                  ? 'Таймер, цена и полоска'
+                  : priceTag
+                    ? 'Источник цены и подпись'
+                    : 'Источник донатов и шкала'
+              }
               onClick={() => setView('logic')}
             />
             <MenuCard
               icon={<Palette size={20} />}
               title="Дизайн"
-              text="Пресеты и анимации — скоро"
+              text="Стекло, цвет, фон и анимация"
               onClick={() => setView('design')}
             />
-            <MenuCard
-              icon={<HistoryIcon size={20} />}
-              title="Донаты"
-              text="История и повтор событий"
-              onClick={() => setView('donations')}
-            />
+            {timer ? (
+              <MenuCard
+                icon={<HistoryIcon size={20} />}
+                title="Донаты"
+                text="История и повтор событий"
+                onClick={() => setView('donations')}
+              />
+            ) : null}
             <MenuCard
               icon={<Link2 size={20} />}
               title="Ссылка для OBS"
@@ -356,7 +442,7 @@ export default function WidgetPage() {
           <Card className="danger-card">
             <h2 className="card-title">Опасная зона</h2>
             <p className="muted">
-              Удаление виджета необратимо: пропадут настройки и вся история донатов.
+              Виджет и его настройки удалятся. История донатов и системный лог сохранятся.
             </p>
             <Button variant="danger" icon={<Trash2 size={16} />} onClick={() => void removeWidget()}>
               Удалить виджет
@@ -366,30 +452,32 @@ export default function WidgetPage() {
       ) : null}
 
       {view === 'logic' ? (
-        <>
-          <SettingsForm
-            manifest={detail.manifest}
-            config={detail.config}
-            saving={saving}
-            groups={LOGIC_GROUPS}
-            onSave={saveSettings}
-          />
-          <Card>
-            <h2 className="card-title">Логика полоски донатов</h2>
-            <p className="muted">
-              Базовые параметры полоски уже выше. Расширенные правила — сегменты, отдельные цели,
-              пересчёт и поведение — обсудим и добавим позже.
-            </p>
-          </Card>
-        </>
+        <SettingsForm
+          manifest={detail.manifest}
+          config={detail.config}
+          saving={saving}
+          groups={LOGIC_GROUPS[detail.type] ?? []}
+          widgets={allWidgets}
+          onSave={saveSettings}
+        />
       ) : null}
 
       {view === 'design' ? (
         <>
           <Card padded={false}>
             <div className="preview-head">
-              <span>Превью · прозрачность и текущие настройки</span>
+              <span>Превью · живые настройки без сохранения</span>
               <div className="preview-actions">
+                {timer ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<FlaskConical size={14} />}
+                    onClick={triggerPreviewDonation}
+                  >
+                    Тест анимации
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -408,7 +496,8 @@ export default function WidgetPage() {
               <div className="preview-ratio">
                 <iframe
                   key={previewKey}
-                  src={`${detail.url}?scene=1&v=${previewKey}`}
+                  ref={previewRef}
+                  src={`${detail.url}?scene=1${timer ? '&demo=1' : ''}&v=${previewKey}`}
                   title="Превью виджета"
                 />
               </div>
@@ -420,6 +509,8 @@ export default function WidgetPage() {
             config={detail.config}
             saving={saving}
             groups={DESIGN_GROUPS}
+            widgets={allWidgets}
+            onDraftChange={sendPreviewConfig}
             onSave={saveSettings}
           />
           <Card className="placeholder-card">
@@ -429,17 +520,17 @@ export default function WidgetPage() {
             <div>
               <h2>Глубокие настройки дизайна</h2>
               <p className="muted">
-                Скоро: пресеты, шрифты, анимации, фоны, положение элементов и отдельная тема для
-                каждой сцены. Сейчас можно менять акцент, цвет текста, фон панели и плотность стекла.
+                Стекло, тонировка, фон и анимация доната уже работают и применяются в превью сразу.
+                Пресеты, шрифты и отдельные темы сцен добавим позже.
               </p>
             </div>
           </Card>
         </>
       ) : null}
 
-      {view === 'donations' ? (
+      {view === 'donations' && timer ? (
         <Card>
-          <DonationHistory widgetId={id} currency={state?.currency ?? 'RUB'} />
+          <DonationHistory widgetId={id} currency={timer.currency} />
         </Card>
       ) : null}
 
@@ -448,12 +539,18 @@ export default function WidgetPage() {
           Добавьте источник «Браузер» и вставьте ссылку. Размер источника —{' '}
           {detail.manifest.size.w}×{detail.manifest.size.h}.
         </p>
-        <p className="copy-label">Весь виджет · 1920×1080</p>
+        <p className="copy-label">
+          Источник · {detail.manifest.size.w}×{detail.manifest.size.h}
+        </p>
         <CopyField value={detail.url} />
-        <p className="copy-label">Только цена · источник 640×220</p>
-        <CopyField value={`${detail.url}?view=price`} />
-        <p className="copy-label">Только полоска · источник 960×260</p>
-        <CopyField value={`${detail.url}?view=goal`} />
+        {timer ? (
+          <>
+            <p className="copy-label">Только цена (вид таймера) · 640×220</p>
+            <CopyField value={`${detail.url}?view=price`} />
+            <p className="copy-label">Только полоска (вид таймера) · 960×260</p>
+            <CopyField value={`${detail.url}?view=goal`} />
+          </>
+        ) : null}
         <ul className="hint-list">
           <li>
             «Не выключать источник, когда он не виден» — {shutdown ? 'можно не трогать' : 'включить'}.
@@ -477,12 +574,46 @@ export default function WidgetPage() {
           onSubmit={(event) => {
             event.preventDefault();
             const seconds =
-              Number(timeHours) * 3600 + Number(timeMinutes) * 60 + Number(timeSeconds);
-            void run('reset', { seconds: Number.isFinite(seconds) ? seconds : 0 });
+              Number(timeDays) * 86_400 +
+              Number(timeHours) * 3600 +
+              Number(timeMinutes) * 60 +
+              Number(timeSeconds);
+            const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+            if (timeMode === 'add') {
+              void run('add-time', { seconds: safe });
+            } else {
+              void run('reset', { seconds: safe });
+            }
             setTimeOpen(false);
           }}
         >
+          <div className="segmented" role="group" aria-label="Режим времени">
+            <button
+              type="button"
+              className={timeMode === 'set' ? 'on' : ''}
+              onClick={() => setTimeMode('set')}
+            >
+              Установить
+            </button>
+            <button
+              type="button"
+              className={timeMode === 'add' ? 'on' : ''}
+              onClick={() => setTimeMode('add')}
+            >
+              Добавить
+            </button>
+          </div>
+
           <div className="time-grid">
+            <Field label="Дни" htmlFor="time-days">
+              <TextInput
+                id="time-days"
+                type="number"
+                min={0}
+                value={timeDays}
+                onChange={(event) => setTimeDays(event.target.value)}
+              />
+            </Field>
             <Field label="Часы" htmlFor="time-hours">
               <TextInput
                 id="time-hours"

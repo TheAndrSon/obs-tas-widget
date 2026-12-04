@@ -1,11 +1,18 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Donation, DonationFilters, WidgetRecord } from '@obs-widgets/core';
+import type {
+  Donation,
+  DonationFilters,
+  DonationStats,
+  DonationStatsPeriod,
+  WidgetRecord,
+} from '@obs-widgets/core';
 
 type StoredEvent = {
   id: string;
   widgetId: string;
+  widgetName: string;
   type: string;
   payload: unknown;
   createdAt: string;
@@ -80,6 +87,20 @@ export class JsonStore {
       db.events ??= [];
       db.integrations ??= [];
       db.users ??= defaultDb().users;
+      db.donations = db.donations.map((donation) => ({
+        ...donation,
+        widgetName:
+          donation.widgetName ??
+          db.widgets.find((widget) => widget.id === donation.widgetId)?.name ??
+          'Удалённый виджет',
+      }));
+      db.events = db.events.map((event) => ({
+        ...event,
+        widgetName:
+          event.widgetName ??
+          db.widgets.find((widget) => widget.id === event.widgetId)?.name ??
+          'Удалённый виджет',
+      }));
     } catch {
       // первый запуск — работаем с пустой базой
     }
@@ -168,8 +189,6 @@ export class JsonStore {
   deleteWidget(id: string): boolean {
     const before = this.db.widgets.length;
     this.db.widgets = this.db.widgets.filter((widget) => widget.id !== id);
-    this.db.donations = this.db.donations.filter((donation) => donation.widgetId !== id);
-    this.db.events = this.db.events.filter((event) => event.widgetId !== id);
     const removed = this.db.widgets.length !== before;
     if (removed) this.saveSoon();
     return removed;
@@ -207,9 +226,7 @@ export class JsonStore {
     return donation;
   }
 
-  listDonations(widgetId: string, filters: DonationFilters): { items: Donation[]; total: number } {
-    let items = this.db.donations.filter((donation) => donation.widgetId === widgetId);
-
+  private filterDonations(items: Donation[], filters: DonationFilters): Donation[] {
     const period = periodRange(filters.period);
     const from = filters.from ? new Date(filters.from).getTime() : period.from;
     const to = filters.to ? new Date(filters.to).getTime() : period.to;
@@ -220,10 +237,19 @@ export class JsonStore {
     if (to !== undefined) {
       items = items.filter((donation) => new Date(donation.occurredAt).getTime() <= to);
     }
+    if (filters.provider) {
+      items = items.filter((donation) => donation.provider === filters.provider);
+    }
+    if (filters.widgetId) {
+      items = items.filter((donation) => donation.widgetId === filters.widgetId);
+    }
 
     const query = filters.q?.trim().toLowerCase();
     if (query) {
-      items = items.filter((donation) => donation.donorKey.includes(query));
+      items = items.filter(
+        (donation) =>
+          donation.donorKey.includes(query) || donation.widgetName.toLowerCase().includes(query),
+      );
     }
     if (filters.weekday !== undefined) {
       items = items.filter((donation) => new Date(donation.occurredAt).getDay() === filters.weekday);
@@ -239,7 +265,7 @@ export class JsonStore {
     }
 
     const sort = filters.sort ?? 'date_desc';
-    items = [...items].sort((a, b) => {
+    return [...items].sort((a, b) => {
       switch (sort) {
         case 'date_asc':
           return a.occurredAt.localeCompare(b.occurredAt);
@@ -254,17 +280,93 @@ export class JsonStore {
           return b.occurredAt.localeCompare(a.occurredAt);
       }
     });
+  }
 
+  private paginate(items: Donation[], filters: DonationFilters): { items: Donation[]; total: number } {
     const total = items.length;
     const offset = Math.max(0, filters.offset ?? 0);
     const limit = Math.min(200, Math.max(1, filters.limit ?? 50));
     return { items: items.slice(offset, offset + limit), total };
   }
 
-  addEvent(widgetId: string, type: string, payload: unknown): void {
+  listDonations(widgetId: string, filters: DonationFilters): { items: Donation[]; total: number } {
+    return this.paginate(
+      this.filterDonations(
+        this.db.donations.filter((donation) => donation.widgetId === widgetId),
+        filters,
+      ),
+      filters,
+    );
+  }
+
+  listAllDonations(filters: DonationFilters): { items: Donation[]; total: number } {
+    return this.paginate(this.filterDonations(this.db.donations, filters), filters);
+  }
+
+  donationStats(
+    period: DonationStatsPeriod,
+    filters: { provider?: string; widgetId?: string } = {},
+  ): DonationStats {
+    const now = new Date();
+    const buckets: Array<{ key: string; label: string }> = [];
+    const pad = (value: number) => String(value).padStart(2, '0');
+
+    if (period === 'year') {
+      for (let index = 11; index >= 0; index -= 1) {
+        const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
+        buckets.push({
+          key: `${date.getFullYear()}-${pad(date.getMonth() + 1)}`,
+          label: date.toLocaleDateString('ru-RU', { month: 'short' }),
+        });
+      }
+    } else {
+      const days = period === 'week' ? 7 : 30;
+      for (let index = days - 1; index >= 0; index -= 1) {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - index);
+        buckets.push({
+          key: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+          label: `${pad(date.getDate())}.${pad(date.getMonth() + 1)}`,
+        });
+      }
+    }
+
+    const values = new Map(buckets.map((bucket) => [bucket.key, { value: 0, count: 0 }]));
+    let total = 0;
+    let count = 0;
+
+    for (const donation of this.db.donations) {
+      if (filters.provider && donation.provider !== filters.provider) continue;
+      if (filters.widgetId && donation.widgetId !== filters.widgetId) continue;
+      const date = new Date(donation.occurredAt);
+      const key =
+        period === 'year'
+          ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
+          : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      const bucket = values.get(key);
+      if (!bucket) continue;
+      bucket.value += donation.amountBase;
+      bucket.count += 1;
+      total += donation.amountBase;
+      count += 1;
+    }
+
+    return {
+      period,
+      total: Math.round(total * 100) / 100,
+      count,
+      buckets: buckets.map((bucket) => ({
+        label: bucket.label,
+        value: Math.round((values.get(bucket.key)?.value ?? 0) * 100) / 100,
+        count: values.get(bucket.key)?.count ?? 0,
+      })),
+    };
+  }
+
+  addEvent(widgetId: string, type: string, payload: unknown, widgetName?: string): void {
     this.db.events.push({
       id: randomUUID(),
       widgetId,
+      widgetName: widgetName ?? this.getWidget(widgetId)?.name ?? 'Удалённый виджет',
       type,
       payload,
       createdAt: new Date().toISOString(),
@@ -279,6 +381,13 @@ export class JsonStore {
     return this.db.events
       .filter((event) => event.widgetId === widgetId)
       .slice(-Math.min(200, Math.max(1, limit)))
+      .reverse();
+  }
+
+  listSystemEvents(limit = 100): StoredEvent[] {
+    return this.db.events
+      .filter((event) => event.type === 'system')
+      .slice(-Math.min(500, Math.max(1, limit)))
       .reverse();
   }
 }

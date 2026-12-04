@@ -383,6 +383,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `timer.timerBarMax` | number | `86400` | Шкала полосы таймера (сутки) |
 | `timer.showBar` | boolean | `true` | Показывать полосу таймера |
 | `timer.timeFormat` | string | `hhmmss` | `hhmmss` или `ddhhmmss` |
+| `timer.showPrice` | boolean | `false` | Показывать цену в таймере |
 | `price.base` | number | `50` | Цена минуты |
 | `price.currency` | string | `RUB` | Базовая валюта |
 | `price.rates.USD` | number | `90` | Курс к базовой |
@@ -394,14 +395,17 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `goal.enabled` | boolean | `true` | Показывать полосу донатов |
 | `goal.label` | string | `Цель` | Подпись полосы |
 | `goal.max` | number | `10000` | Независимая шкала донатов |
-| `goal.showStages` | boolean | `false` | Включить этапы цели |
-| `goal.stages` | number[] | `[]` | Суммы этапов по возрастанию |
 | `appearance.accent` | color | `#A78BFA` | Акцент оверлея |
 | `appearance.text` | color | `#F2EDE7` | Цвет текста |
-| `appearance.glass` | `0.35–0.85` | `0.55` | Плотность стекла |
-| `appearance.showPrice` | boolean | `false` | Показывать цену в основном тикере |
-| `appearance.background` | boolean | `true` | Фон стеклянной панели |
+| `appearance.glass` | `0–1` | `0.55` | Прозрачность → матовость стекла |
+| `appearance.tinted` | boolean | `true` | Тонировать стекло |
+| `appearance.tint` | color | `#17121F` | Цвет тонировки |
+| `appearance.background` | boolean | `true` | Фон виджета |
+| `appearance.priceX` | number | `4` | Позиция цены X, % |
+| `appearance.priceY` | number | `6` | Позиция цены Y, % |
 | `appearance.donationOverlay` | boolean | `true` | Донат на цифрах таймера |
+| `appearance.donationHold` | number | `2.7` | Сколько секунд показывать донат |
+| `appearance.donationSpeed` | number | `320` | Скорость анимации, мс |
 | `messages.ended` | string | `время вышло!` | Текст при нуле |
 | `sources.webhookSecret` | string | random | Секрет вебхука, скрыт из публичного конфига |
 
@@ -416,15 +420,38 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `lastRuleRuns` | Отметки срабатывания правил |
 | `updatedAt` | Время сохранения состояния |
 
-Публичный `TimerPublicState` дополнительно отдаёт вычисленные `running`, `timerBarPct`, `goalPct`, `goalEnabled`, `goalLabel`, `timeFormat`, `showTimerBar`, `showPrice`, `panelBackground`, `donationOverlay`, `goalStart`, `goalEnd`, `goalStageIndex`, `goalStagesTotal`, `goalPassed`, `goalOverLimit`, `goalShowStages`.
+Публичный `TimerPublicState` дополнительно отдаёт вычисленные `running`, `timerBarPct`, `goalPct`, `goalEnabled`, `goalLabel`, `timeFormat`, `showTimerBar`, `showPrice`, `priceX`, `priceY`, `panelBackground`, `donationOverlay`, `donationHold`, `donationSpeed`.
+
+## 13. Виджеты цены и полоски
+
+`price-tag` и `goal-bar` связаны с таймером через `source.widgetId`.
+
+| Ключ | Виджет | Смысл |
+|---|---|---|
+| `source.widgetId` | оба | ID таймера-источника |
+| `label` | price-tag | Подпись, по умолчанию `/ мин` |
+| `goal.label` | goal-bar | Подпись полоски |
+| `goal.max` | goal-bar | Своя шкала |
+| `appearance.*` | оба | Те же настройки стекла, цвета и фона |
+
+Публичные состояния:
+
+- `PriceTagState`: `price`, `currency`, `label`, `panelBackground`, `appearance`.
+- `GoalBarState`: `raised`, `goalMax`, `goalPct`, `label`, `currency`, `panelBackground`, `appearance`.
+
+## 14. История
+
+- Донаты хранят `widgetName` на момент события; удаление виджета не удаляет историю.
+- Системные события пишутся в `events` с типом `system` и сообщением.
+- API: `/api/history/donations`, `/api/history/system`, `/api/history/stats?period=week|month|year`.
 
 ### Режимы источника
 
-Один и тот же виджет отдаёт три представления по query-параметру:
+Таймер также поддерживает `?view=price` и `?view=goal` для обратной совместимости. Основной способ — отдельные виджеты.
 
 | URL | Размер источника | Что рендерит |
 |---|---|---|
-| `/w/<token>` | 1920×1080 | Полный оверлей |
-| `/w/<token>?view=price` | 640×220 | Только цена за минуту |
-| `/w/<token>?view=goal` | 960×260 | Только полоска цели |
-| `/w/<token>?scene=1` | — | Тёмная сцена для превью в панели |
+| `/w/<token>` | по манифесту | Полный виджет |
+| `?view=price` | 640×220 | Только цена (таймер) |
+| `?view=goal` | 960×260 | Только полоска (таймер) |
+| `?scene=1` | — | Тёмная сцена для превью в панели |

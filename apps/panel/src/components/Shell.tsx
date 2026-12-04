@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LayoutDashboard, LayoutGrid, Monitor, Moon, Plug, Settings, Sun } from 'lucide-react';
+import { History, LayoutDashboard, LayoutGrid, Monitor, Moon, Plug, Settings, Sun } from 'lucide-react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
 
@@ -37,6 +37,13 @@ export function Shell() {
           >
             <LayoutGrid size={18} />
             <span>Виджеты</span>
+          </NavLink>
+          <NavLink
+            to="/history"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <History size={18} />
+            <span>История</span>
           </NavLink>
           <NavLink
             to="/integrations"
@@ -96,6 +103,13 @@ export function Shell() {
         >
           <LayoutGrid size={22} />
           <span>Виджеты</span>
+        </NavLink>
+        <NavLink
+          to="/history"
+          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
+        >
+          <History size={22} />
+          <span>История</span>
         </NavLink>
         <NavLink
           to="/integrations"

@@ -1,8 +1,8 @@
 {
   "id": "donate-timer",
-  "name": "Донат-тикер",
-  "description": "Таймер эфира, который продлевают донаты: две шкалы, этапы цели, цена и полоска отдельными источниками.",
-  "version": 1,
+  "name": "Таймер",
+  "description": "Таймер эфира, который продлевают донаты. Шкалы времени и цели, цена отдельным блоком или виджетом.",
+  "version": 2,
   "size": { "w": 1920, "h": 1080 },
   "settings": [
     {
@@ -30,7 +30,7 @@
       "default": 86400,
       "min": 1,
       "step": 1,
-      "help": "По умолчанию сутки. Полоска под таймером заполняется от остатка времени до этой шкалы."
+      "help": "По умолчанию сутки."
     },
     {
       "key": "timer.showBar",
@@ -47,6 +47,13 @@
         { "value": "hhmmss", "label": "чч:мм:сс" },
         { "value": "ddhhmmss", "label": "дд:чч:мм:сс" }
       ]
+    },
+    {
+      "key": "timer.showPrice",
+      "type": "toggle",
+      "label": "Показывать цену за минуту в таймере",
+      "default": false,
+      "help": "Положение цены настраивается в разделе «Дизайн»."
     },
     {
       "key": "price.base",
@@ -127,21 +134,7 @@
       "default": 10000,
       "min": 1,
       "step": 1,
-      "help": "Используется, если этапы выключены. Иначе полоска идёт по списку этапов."
-    },
-    {
-      "key": "goal.showStages",
-      "type": "toggle",
-      "label": "Этапы цели",
-      "default": false,
-      "help": "Последовательные цели: после достижения одной полоска переходит к следующей."
-    },
-    {
-      "key": "goal.stages",
-      "type": "stages",
-      "label": "Этапы",
-      "default": [],
-      "help": "Например: 10 000, 50 000, 100 000. Последний этап считает донаты сверх лимита."
+      "help": "Независимая от таймера шкала. Заполняется суммой донатов."
     },
     {
       "key": "appearance.accent",
@@ -158,32 +151,74 @@
     {
       "key": "appearance.glass",
       "type": "range",
-      "label": "Плотность стекла",
+      "label": "Стекло: прозрачность → матовость",
       "default": 0.55,
-      "min": 0.35,
-      "max": 0.85,
-      "step": 0.05
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "help": "0 — почти прозрачное, 1 — матовое с сильным блюром."
     },
     {
-      "key": "appearance.showPrice",
+      "key": "appearance.tinted",
       "type": "toggle",
-      "label": "Показывать цену в тикере",
-      "default": false,
-      "help": "Цену можно вынести отдельным источником: ссылка в меню виджета."
+      "label": "Тонировать стекло цветом фона",
+      "default": true,
+      "help": "Выключить — нейтральное стекло без цветной тонировки."
+    },
+    {
+      "key": "appearance.tint",
+      "type": "color",
+      "label": "Цвет тонировки",
+      "default": "#17121F"
     },
     {
       "key": "appearance.background",
       "type": "toggle",
-      "label": "Фон стеклянной панели",
+      "label": "Фон виджета",
       "default": true,
-      "help": "Выключить — останется только текст и шкалы на прозрачном фоне."
+      "help": "Выключить — останутся только текст и шкалы на прозрачном фоне."
+    },
+    {
+      "key": "appearance.priceX",
+      "type": "number",
+      "label": "Цена: позиция X, %",
+      "default": 4,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "appearance.priceY",
+      "type": "number",
+      "label": "Цена: позиция Y, %",
+      "default": 6,
+      "min": 0,
+      "max": 100,
+      "step": 1
     },
     {
       "key": "appearance.donationOverlay",
       "type": "toggle",
       "label": "Показывать донат на цифрах таймера",
-      "default": true,
-      "help": "Ник, добавленное время и сумма на 2–3 секунды вместо цифр."
+      "default": true
+    },
+    {
+      "key": "appearance.donationHold",
+      "type": "range",
+      "label": "Длительность показа доната, сек",
+      "default": 2.7,
+      "min": 1.5,
+      "max": 6,
+      "step": 0.1
+    },
+    {
+      "key": "appearance.donationSpeed",
+      "type": "range",
+      "label": "Скорость анимации, мс",
+      "default": 320,
+      "min": 150,
+      "max": 800,
+      "step": 10
     },
     {
       "key": "messages.ended",

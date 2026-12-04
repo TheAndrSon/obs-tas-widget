@@ -44,20 +44,19 @@ body.preview-scene {
 }
 
 .glass {
-  background:
-    linear-gradient(
-      160deg,
-      rgba(32, 27, 40, calc(0.5 + var(--glass) * 0.5)),
-      rgba(10, 8, 14, calc(0.6 + var(--glass) * 0.4))
-    );
+  background: color-mix(
+    in srgb,
+    var(--glass-tint, #17121f) calc(var(--glass-alpha, 0.55) * 100%),
+    transparent
+  );
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
     0 40px 120px rgba(0, 0, 0, 0.55),
     0 0 90px color-mix(in srgb, var(--accent) 12%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.09),
     inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur, 20px)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(150%);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -70,8 +69,8 @@ body.preview-scene {
 
 .price {
   position: absolute;
-  left: 72px;
-  top: 64px;
+  left: calc(var(--price-x, 4) * 1%);
+  top: calc(var(--price-y, 6) * 1%);
   height: 78px;
   padding: 0 30px;
   border-radius: 999px;
@@ -155,7 +154,7 @@ body.preview-scene {
   text-shadow:
     0 12px 40px rgba(0, 0, 0, 0.45),
     0 0 70px color-mix(in srgb, var(--accent) 22%, transparent);
-  transition: color 0.3s ease;
+  transition: color 0.3s ease, opacity var(--event-speed, 320ms) ease;
 }
 
 .timer.long {
@@ -199,7 +198,7 @@ body.preview-scene {
   justify-content: center;
   gap: 2px;
   pointer-events: none;
-  animation: eventIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: eventIn var(--event-speed, 320ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .timer-event[hidden] {
@@ -314,14 +313,6 @@ body.preview-scene {
 }
 
 .goal-stage {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--text) 45%, transparent);
-  white-space: nowrap;
-}
-
-.goal-stage:empty {
   display: none;
 }
 
