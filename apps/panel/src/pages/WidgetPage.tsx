@@ -24,6 +24,9 @@ import {
   formatTimer,
   type GoalBarState,
   type PriceTagState,
+  type PrizeBarState,
+  type QueueState,
+  type RouletteState,
   type TimerPublicState,
 } from '@obs-widgets/core';
 import { api, type WidgetDetail } from '../api';
@@ -44,12 +47,15 @@ import {
   useToast,
 } from '../components/ui';
 
-type View = 'menu' | 'logic' | 'design' | 'donations';
+type View = 'menu' | 'logic' | 'design' | 'donations' | 'queue';
 
 const LOGIC_GROUPS: Record<string, string[]> = {
   'donate-timer': ['timer', 'price', 'goal', 'messages'],
   'price-tag': ['source', 'label'],
   'goal-bar': ['source', 'goal'],
+  'prize-bar': ['source', 'roulette', 'prize'],
+  roulette: ['tasks', 'spin'],
+  queue: ['roulette', 'queue'],
 };
 const DESIGN_GROUPS = ['appearance'];
 
@@ -63,6 +69,7 @@ const VIEW_TITLE: Record<Exclude<View, 'menu'>, string> = {
   logic: 'Логика',
   design: 'Дизайн',
   donations: 'Донаты',
+  queue: 'Очередь',
 };
 
 export default function WidgetPage() {
@@ -142,6 +149,7 @@ export default function WidgetPage() {
       if (action === 'reset') toast('Таймер сброшен');
       if (action === 'reset-goal') toast('Полоска донатов сброшена');
       if (action === 'test-donation') toast('Тестовый донат отправлен');
+      if (action === 'test-spin') toast('Рулетка запущена');
       if (action === 'refresh') toast('Оверлей перезагружен');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -205,6 +213,17 @@ export default function WidgetPage() {
     previewRef.current?.contentWindow?.postMessage({ type: 'preview-donation', payload }, '*');
   };
 
+  const removeQueueItem = async (itemId: string) => {
+    try {
+      await api.deleteQueueItem(id, itemId);
+      const fresh = await api.widget(id);
+      setDetail(fresh);
+      toast('Задание убрано из очереди');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    }
+  };
+
   const rotateToken = async () => {    if (!window.confirm('Старая ссылка перестанет работать. Продолжить?')) return;
     try {
       const updated = await api.rotateToken(id);
@@ -240,6 +259,9 @@ export default function WidgetPage() {
   const timer = detail.type === 'donate-timer' ? (detail.state as TimerPublicState | null) : null;
   const priceTag = detail.type === 'price-tag' ? (detail.state as PriceTagState | null) : null;
   const goalBar = detail.type === 'goal-bar' ? (detail.state as GoalBarState | null) : null;
+  const prizeBar = detail.type === 'prize-bar' ? (detail.state as PrizeBarState | null) : null;
+  const roulette = detail.type === 'roulette' ? (detail.state as RouletteState | null) : null;
+  const queue = detail.type === 'queue' ? (detail.state as QueueState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
   let label = 'нет данных';
@@ -252,6 +274,15 @@ export default function WidgetPage() {
   } else if (goalBar) {
     tone = 'ok';
     label = 'активен';
+  } else if (prizeBar) {
+    tone = prizeBar.active ? 'ok' : 'warn';
+    label = prizeBar.active ? `сегментов: ${prizeBar.passed}` : 'выключена';
+  } else if (roulette) {
+    tone = roulette.spinning ? 'ok' : roulette.pending > 0 ? 'warn' : 'muted';
+    label = roulette.spinning ? 'крутится' : roulette.pending > 0 ? `в очереди ${roulette.pending}` : 'ожидает';
+  } else if (queue) {
+    tone = queue.items.length > 0 ? 'ok' : 'muted';
+    label = `${queue.items.length} заданий`;
   }
   const shutdown = detail.manifest.obs?.shutdownWhenNotVisible;
 
@@ -350,6 +381,47 @@ export default function WidgetPage() {
                 </div>
               </>
             ) : null}
+
+            {prizeBar ? (
+              <>
+                <div className="summary-timer">
+                  {formatMoney(prizeBar.raised, prizeBar.currency)}
+                </div>
+                <div className="summary-price">
+                  Пройдено сегментов: {prizeBar.passed} · из{' '}
+                  {formatMoney(prizeBar.max, prizeBar.currency)}
+                </div>
+                <div className="widget-bars">
+                  <span className="mini-bar">
+                    <i style={{ width: `${Math.min(100, (prizeBar.raised / prizeBar.max) * 100)}%` }} />
+                  </span>
+                </div>
+              </>
+            ) : null}
+
+            {roulette ? (
+              <>
+                <div className="summary-timer">{roulette.pending}</div>
+                <div className="summary-price">
+                  Прокрутов в очереди · заданий: {roulette.tasks.length}
+                </div>
+                <div className="summary-meta">
+                  <span>Последний приз</span>
+                  <span>{roulette.lastWinner ?? 'ещё не крутилась'}</span>
+                </div>
+              </>
+            ) : null}
+
+            {queue ? (
+              <>
+                <div className="summary-timer">{queue.items.length}</div>
+                <div className="summary-price">{queue.title}</div>
+                <div className="summary-meta">
+                  <span>Первое задание</span>
+                  <span>{queue.items[0]?.text ?? 'пусто'}</span>
+                </div>
+              </>
+            ) : null}
           </Card>
 
           {timer ? (
@@ -406,7 +478,13 @@ export default function WidgetPage() {
                   ? 'Таймер, цена и полоска'
                   : priceTag
                     ? 'Источник цены и подпись'
-                    : 'Источник донатов и шкала'
+                    : goalBar
+                      ? 'Источник донатов и шкала'
+                      : prizeBar
+                        ? 'Сегменты, символы и рулетка'
+                        : roulette
+                          ? 'Задания и скорость прокрута'
+                          : 'Источник и заголовок'
               }
               onClick={() => setView('logic')}
             />
@@ -416,6 +494,23 @@ export default function WidgetPage() {
               text="Стекло, цвет, фон и анимация"
               onClick={() => setView('design')}
             />
+            {roulette ? (
+              <MenuCard
+                icon={<FlaskConical size={20} />}
+                title="Тест-прокрут"
+                text="Запустить рулетку вручную"
+                busy={busy === 'test-spin'}
+                onClick={() => void run('test-spin')}
+              />
+            ) : null}
+            {queue ? (
+              <MenuCard
+                icon={<HistoryIcon size={20} />}
+                title="Очередь"
+                text={`${queue.items.length} заданий`}
+                onClick={() => setView('queue')}
+              />
+            ) : null}
             {timer ? (
               <MenuCard
                 icon={<HistoryIcon size={20} />}
@@ -497,7 +592,7 @@ export default function WidgetPage() {
                 <iframe
                   key={previewKey}
                   ref={previewRef}
-                  src={`${detail.url}?scene=1${timer ? '&demo=1' : ''}&v=${previewKey}`}
+                  src={`${detail.url}?scene=1${timer || roulette ? '&demo=1' : ''}&v=${previewKey}`}
                   title="Превью виджета"
                 />
               </div>
@@ -531,6 +626,27 @@ export default function WidgetPage() {
       {view === 'donations' && timer ? (
         <Card>
           <DonationHistory widgetId={id} currency={timer.currency} />
+        </Card>
+      ) : null}
+
+      {view === 'queue' && queue ? (
+        <Card>
+          <h2 className="card-title">Очередь заданий</h2>
+          {queue.items.length === 0 ? (
+            <p className="muted">Пока пусто — задания появятся после прокрутов рулетки.</p>
+          ) : (
+            <div className="queue-manage">
+              {queue.items.map((item, index) => (
+                <div className="queue-manage-row" key={item.id}>
+                  <span className="queue-manage-index">{index + 1}</span>
+                  <span className="queue-manage-text">{item.text}</span>
+                  <Button size="sm" variant="ghost" onClick={() => void removeQueueItem(item.id)}>
+                    Убрать
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       ) : null}
 

@@ -1,0 +1,95 @@
+{
+  "id": "prize-bar",
+  "name": "Призовая полоска",
+  "description": "Полоска с сегментами-чекпоинтами: каждый пройденный сегмент даёт прокрут рулетки.",
+  "version": 1,
+  "size": { "w": 960, "h": 220 },
+  "settings": [
+    {
+      "key": "source.widgetId",
+      "type": "widget",
+      "label": "Источник донатов",
+      "default": "",
+      "accepts": ["donate-timer"]
+    },
+    {
+      "key": "roulette.widgetId",
+      "type": "widget",
+      "label": "Рулетка",
+      "default": "",
+      "accepts": ["roulette"],
+      "help": "Куда отправлять прокруты за пройденные сегменты."
+    },
+    {
+      "key": "prize.active",
+      "type": "toggle",
+      "label": "Принимать донаты в призовую полоску",
+      "default": true
+    },
+    {
+      "key": "prize.interval",
+      "type": "number",
+      "label": "Интервал сегмента",
+      "default": 1000,
+      "min": 1,
+      "step": 100,
+      "help": "Каждые N рублей — новый сегмент и прокрут."
+    },
+    {
+      "key": "prize.max",
+      "type": "number",
+      "label": "Шкала полоски",
+      "default": 10000,
+      "min": 1,
+      "step": 100
+    },
+    {
+      "key": "prize.symbol",
+      "type": "select",
+      "label": "Символ сегмента",
+      "default": "⭐",
+      "options": [
+        { "value": "⭐", "label": "⭐ Звезда" },
+        { "value": "❤️", "label": "❤️ Сердце" },
+        { "value": "🔥", "label": "🔥 Огонь" },
+        { "value": "💎", "label": "💎 Алмаз" },
+        { "value": "🎁", "label": "🎁 Подарок" },
+        { "value": "🏆", "label": "🏆 Кубок" },
+        { "value": "✨", "label": "✨ Искры" }
+      ]
+    },
+    {
+      "key": "prize.imageUrl",
+      "type": "text",
+      "label": "Своё изображение (URL)",
+      "default": "",
+      "help": "PNG/SVG с прозрачным фоном, рекомендуется 256×256."
+    },
+    {
+      "key": "prize.fillDuration",
+      "type": "range",
+      "label": "Скорость заполнения, сек",
+      "default": 3,
+      "min": 1,
+      "max": 8,
+      "step": 0.5
+    },
+    {
+      "key": "prize.rouletteDelay",
+      "type": "range",
+      "label": "Пауза перед рулеткой, сек",
+      "default": 2,
+      "min": 0,
+      "max": 6,
+      "step": 0.5
+    },
+    { "key": "appearance.accent", "type": "color", "label": "Акцент", "default": "#A78BFA" },
+    { "key": "appearance.text", "type": "color", "label": "Цвет текста", "default": "#F2EDE7" },
+    { "key": "appearance.glass", "type": "range", "label": "Стекло: прозрачность → матовость", "default": 0.55, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "appearance.tinted", "type": "toggle", "label": "Тонировать стекло цветом фона", "default": true },
+    { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
+    { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
+  ],
+  "actions": ["refresh"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

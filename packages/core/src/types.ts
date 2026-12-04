@@ -11,10 +11,24 @@ export type SettingField =
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
   | (BaseSetting & { type: 'color'; default: string })
   | (BaseSetting & { type: 'schedule'; default: PriceRule[] })
-  | (BaseSetting & { type: 'widget'; default: string; accepts?: string[] });
+  | (BaseSetting & { type: 'widget'; default: string; accepts?: string[] })
+  | (BaseSetting & { type: 'tasks'; default: SpinTask[] });
 
 export type PriceRuleOp = 'add' | 'percent' | 'set';
 export type PriceRuleKind = 'once' | 'daily' | 'weekly';
+
+export type SpinTask = {
+  id: string;
+  label: string;
+  weight: number;
+};
+
+export type QueueItem = {
+  id: string;
+  rouletteWidgetId: string;
+  text: string;
+  createdAt: string;
+};
 
 export type PriceRule = {
   id: string;
@@ -135,7 +149,44 @@ export type GoalBarState = {
   appearance: WidgetAppearance;
 };
 
-export type WidgetPublicState = TimerPublicState | PriceTagState | GoalBarState;
+export type PrizeBarState = {
+  raised: number;
+  interval: number;
+  max: number;
+  passed: number;
+  segmentPct: number;
+  fillDuration: number;
+  symbol: string;
+  imageUrl: string;
+  active: boolean;
+  currency: string;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type RouletteState = {
+  tasks: SpinTask[];
+  pending: number;
+  spinning: boolean;
+  lastWinner: string | null;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type QueueState = {
+  items: QueueItem[];
+  title: string;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type WidgetPublicState =
+  | TimerPublicState
+  | PriceTagState
+  | GoalBarState
+  | PrizeBarState
+  | RouletteState
+  | QueueState;
 
 export type DonationEventPayload = {
   donationId: string;

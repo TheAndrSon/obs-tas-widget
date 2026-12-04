@@ -10,7 +10,7 @@
 - `obs-websocket` встроен: `core\obs-websocket\obs-websocket.dll`, порт 4455 (Tools → WebSocket Server Settings).
 
 ## Статус
-Итерация 3: три виджета (Таймер, Цена за минуту, Полоска доната), стекло с тонировкой, живое превью, история с графиком и системным логом, генерация тестовых донатов. Проверено в OBS 33.
+Итерация 4: 6 виджетов (таймер, цена, полоска, призовая полоска, рулетка, очередь), история с графиком и системным логом, стекло, живое превью. Проверено в OBS 33.
 
 ## Команды
 - install: `npm install`
@@ -20,6 +20,7 @@
 - typecheck: `npm run typecheck`
 - start: `npm start` — сервер без watch
 - OBS-тест: `node scripts/obs-scene.mjs "<timer-url>" "<price-url>" "<goal-url>" "OBS Widgets Final"`
+- OBS-призы: `node scripts/obs-prize.mjs "<prize-url>" "<roulette-url>" "<queue-url>" "OBS Prize"`
 - OBS-скриншот: `node scripts/obs-shot.mjs "Timer" "%TEMP%\shot.png" 1000`
 
 ## Структура
@@ -31,7 +32,11 @@
 - `widgets/donate-timer/` — «Таймер»
 - `widgets/price-tag/` — «Цена за минуту»
 - `widgets/goal-bar/` — «Полоска доната»
-- `scripts/obs-scene.mjs` — три источника и скриншоты через OBS WebSocket
+- `widgets/prize-bar/` — «Призовая полоска»
+- `widgets/roulette/` — «Рулетка»
+- `widgets/queue/` — «Очередь заданий»
+- `scripts/obs-prize.mjs` — призовая сцена и скриншоты
+- `scripts/obs-scene.mjs` — таймер/цена/полоска
 - `scripts/obs-shot.mjs` — одиночный скриншот источника
 - `data/` — локальная база `db.json`, не в git
 - `docs/` — продукт, дизайн, данные, роадмап

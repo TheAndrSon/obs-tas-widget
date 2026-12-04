@@ -444,10 +444,6 @@ export class DonateTimerRuntime implements WidgetRuntime {
         if (!result.ok) {
           return { ok: false, error: { code: 'VALIDATION', message: result.error ?? 'Не удалось' } };
         }
-        this.store.addEvent(this.widget.id, 'system', {
-          action: 'test-donation',
-          message: `Тестовый донат: ${result.donation?.donorName ?? 'Тестер'} — ${result.donation?.amount ?? amount}`,
-        });
         return { ok: true, state: this.publicState() };
       }
       case 'replay-donation': {

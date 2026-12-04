@@ -1,0 +1,31 @@
+{
+  "id": "queue",
+  "name": "Очередь заданий",
+  "description": "Список заданий, выпавших из рулетки. Удаляется из меню виджета, ширина подстраивается под источник.",
+  "version": 1,
+  "size": { "w": 600, "h": 400 },
+  "settings": [
+    {
+      "key": "roulette.widgetId",
+      "type": "widget",
+      "label": "Рулетка",
+      "default": "",
+      "accepts": ["roulette"],
+      "help": "Из какой рулетки брать выпавшие задания."
+    },
+    {
+      "key": "queue.title",
+      "type": "text",
+      "label": "Заголовок",
+      "default": "Очередь"
+    },
+    { "key": "appearance.accent", "type": "color", "label": "Акцент", "default": "#A78BFA" },
+    { "key": "appearance.text", "type": "color", "label": "Цвет текста", "default": "#F2EDE7" },
+    { "key": "appearance.glass", "type": "range", "label": "Стекло: прозрачность → матовость", "default": 0.55, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "appearance.tinted", "type": "toggle", "label": "Тонировать стекло цветом фона", "default": true },
+    { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
+    { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
+  ],
+  "actions": ["refresh"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

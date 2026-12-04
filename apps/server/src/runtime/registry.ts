@@ -4,6 +4,7 @@ import type { RealtimeHub } from '../realtime.js';
 import type { JsonStore } from '../store.js';
 import type { WidgetRuntime } from './types.js';
 import { GoalBarRuntime, PriceTagRuntime } from './linkedWidgets.js';
+import { PrizeBarRuntime, QueueRuntime, RouletteRuntime } from './prize.js';
 
 export class RuntimeRegistry {
   private readonly runtimes = new Map<string, WidgetRuntime>();
@@ -30,6 +31,12 @@ export class RuntimeRegistry {
       runtime = new PriceTagRuntime(widget, this.store, this.hub, manifest, lookup);
     } else if (widget.type === 'goal-bar') {
       runtime = new GoalBarRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else if (widget.type === 'prize-bar') {
+      runtime = new PrizeBarRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else if (widget.type === 'roulette') {
+      runtime = new RouletteRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else if (widget.type === 'queue') {
+      runtime = new QueueRuntime(widget, this.store, this.hub, manifest, lookup);
     } else {
       return null;
     }

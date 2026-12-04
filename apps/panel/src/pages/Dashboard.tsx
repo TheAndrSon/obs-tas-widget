@@ -6,6 +6,9 @@ import {
   formatTimer,
   type GoalBarState,
   type PriceTagState,
+  type PrizeBarState,
+  type QueueState,
+  type RouletteState,
   type TimerPublicState,
 } from '@obs-widgets/core';
 import { api, type WidgetSummary } from '../api';
@@ -15,6 +18,9 @@ const TYPE_LABEL: Record<string, string> = {
   'donate-timer': 'Таймер',
   'price-tag': 'Цена за минуту',
   'goal-bar': 'Полоска доната',
+  'prize-bar': 'Призовая полоска',
+  roulette: 'Рулетка',
+  queue: 'Очередь заданий',
 };
 
 export default function Dashboard() {
@@ -114,6 +120,9 @@ function WidgetCard({
   const timer = widget.type === 'donate-timer' ? (widget.state as TimerPublicState | null) : null;
   const price = widget.type === 'price-tag' ? (widget.state as PriceTagState | null) : null;
   const goal = widget.type === 'goal-bar' ? (widget.state as GoalBarState | null) : null;
+  const prize = widget.type === 'prize-bar' ? (widget.state as PrizeBarState | null) : null;
+  const roulette = widget.type === 'roulette' ? (widget.state as RouletteState | null) : null;
+  const queue = widget.type === 'queue' ? (widget.state as QueueState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
   let label = 'нет данных';
@@ -127,6 +136,15 @@ function WidgetCard({
   } else if (goal) {
     tone = 'ok';
     label = 'активен';
+  } else if (prize) {
+    tone = prize.active ? 'ok' : 'warn';
+    label = prize.active ? `сегментов: ${prize.passed}` : 'выключена';
+  } else if (roulette) {
+    tone = roulette.spinning ? 'ok' : roulette.pending > 0 ? 'warn' : 'muted';
+    label = roulette.spinning ? 'крутится' : roulette.pending > 0 ? `в очереди ${roulette.pending}` : 'ожидает';
+  } else if (queue) {
+    tone = queue.items.length > 0 ? 'ok' : 'muted';
+    label = `${queue.items.length} заданий`;
   }
 
   return (
@@ -186,6 +204,43 @@ function WidgetCard({
               <span className="mini-bar mini-bar-goal">
                 <i style={{ width: `${goal.goalPct}%` }} />
               </span>
+            </div>
+          </>
+        ) : null}
+
+        {prize ? (
+          <>
+            <div className="widget-timer widget-timer-goal">
+              {formatMoney(prize.raised, prize.currency)}
+            </div>
+            <div className="widget-meta">
+              <span>Сегментов: {prize.passed}</span>
+              <span>из {formatMoney(prize.max, prize.currency)}</span>
+            </div>
+            <div className="widget-bars">
+              <span className="mini-bar">
+                <i style={{ width: `${Math.min(100, (prize.raised / prize.max) * 100)}%` }} />
+              </span>
+            </div>
+          </>
+        ) : null}
+
+        {roulette ? (
+          <>
+            <div className="widget-timer widget-timer-goal">{roulette.pending}</div>
+            <div className="widget-meta">
+              <span>Прокрутов в очереди</span>
+              <span>{roulette.lastWinner ?? 'ещё не крутилась'}</span>
+            </div>
+          </>
+        ) : null}
+
+        {queue ? (
+          <>
+            <div className="widget-timer widget-timer-goal">{queue.items.length}</div>
+            <div className="widget-meta">
+              <span>{queue.title}</span>
+              <span>{queue.items[0]?.text ?? 'пусто'}</span>
             </div>
           </>
         ) : null}

@@ -6,6 +6,7 @@ import type {
   DonationFilters,
   DonationStats,
   DonationStatsPeriod,
+  QueueItem,
   WidgetRecord,
 } from '@obs-widgets/core';
 
@@ -24,6 +25,7 @@ type Database = {
   widgets: WidgetRecord[];
   integrations: unknown[];
   donations: Donation[];
+  queue: QueueItem[];
   events: StoredEvent[];
 };
 
@@ -34,6 +36,7 @@ function defaultDb(): Database {
     widgets: [],
     integrations: [],
     donations: [],
+    queue: [],
     events: [],
   };
 }
@@ -84,6 +87,7 @@ export class JsonStore {
       Object.assign(db, raw);
       db.widgets ??= [];
       db.donations ??= [];
+      db.queue ??= [];
       db.events ??= [];
       db.integrations ??= [];
       db.users ??= defaultDb().users;
@@ -360,6 +364,31 @@ export class JsonStore {
         count: values.get(bucket.key)?.count ?? 0,
       })),
     };
+  }
+
+  addQueueItem(input: Omit<QueueItem, 'id' | 'createdAt'>): QueueItem {
+    const item: QueueItem = {
+      ...input,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+    };
+    this.db.queue.push(item);
+    this.saveSoon();
+    return item;
+  }
+
+  listQueueItems(rouletteWidgetId: string): QueueItem[] {
+    return this.db.queue
+      .filter((item) => item.rouletteWidgetId === rouletteWidgetId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  deleteQueueItem(id: string): QueueItem | undefined {
+    const item = this.db.queue.find((entry) => entry.id === id);
+    if (!item) return undefined;
+    this.db.queue = this.db.queue.filter((entry) => entry.id !== id);
+    this.saveSoon();
+    return item;
   }
 
   addEvent(widgetId: string, type: string, payload: unknown, widgetName?: string): void {

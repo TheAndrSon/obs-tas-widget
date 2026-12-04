@@ -762,9 +762,61 @@ button {
   font-size: 13px;
 }
 
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 38px;
+  gap: 8px;
+  align-items: center;
+}
+
+.task-row .input {
+  height: 38px;
+}
+
+.queue-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.queue-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.queue-manage-index {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.queue-manage-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  word-break: break-word;
+}
+
 .copy-label {
-  margin: 14px 0 6px;
-  color: var(--text-3);
+  margin: 14px 0 6px;  color: var(--text-3);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;

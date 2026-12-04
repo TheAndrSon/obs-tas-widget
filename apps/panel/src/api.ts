@@ -1,4 +1,10 @@
-import type { Donation, DonationStats, WidgetManifest, WidgetPublicState } from '@obs-widgets/core';
+import type {
+  Donation,
+  DonationStats,
+  QueueItem,
+  WidgetManifest,
+  WidgetPublicState,
+} from '@obs-widgets/core';
 
 export type WidgetSummary = {
   id: string;
@@ -104,4 +110,7 @@ export const api = {
     request<SystemEvent[]>(`/api/history/system?limit=${limit}`),
   historyStats: (params: URLSearchParams) =>
     request<DonationStats>(`/api/history/stats?${params.toString()}`),
+  queue: (id: string) => request<{ items: QueueItem[] }>(`/api/widgets/${id}/queue`),
+  deleteQueueItem: (id: string, itemId: string) =>
+    request<{ ok: boolean }>(`/api/widgets/${id}/queue/${itemId}`, { method: 'DELETE' }),
 };

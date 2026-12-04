@@ -8,6 +8,10 @@ export type RuntimeState = unknown;
 
 export type RuntimeLookup = (id: string) => WidgetRuntime | undefined;
 
+export type SpinReceiver = {
+  enqueueSpins(count: number): void;
+};
+
 export interface WidgetRuntime {
   readonly id: string;
   readonly type: string;

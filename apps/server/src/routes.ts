@@ -70,7 +70,8 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     }
     const manifest = manifests.get(type)!;
     const config = defaultsConfig(manifest);
-    if (type !== 'donate-timer') {
+    const needsTimer = type === 'price-tag' || type === 'goal-bar' || type === 'prize-bar';
+    if (needsTimer) {
       const timer = store
         .listWidgets(LOCAL_USER_ID)
         .find((widget) => widget.type === 'donate-timer');
@@ -84,6 +85,16 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
       source.widgetId = timer.id;
       config.source = source;
     }
+
+    if (type === 'prize-bar' || type === 'queue') {
+      const roulette = store
+        .listWidgets(LOCAL_USER_ID)
+        .find((widget) => widget.type === 'roulette');
+      if (roulette) {
+        config.roulette = { widgetId: roulette.id };
+      }
+    }
+
     const widget = store.createWidget({
       userId: LOCAL_USER_ID,
       type,
@@ -216,6 +227,30 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     const { id } = request.params as { id: string };
     const query = request.query as { limit?: string };
     return store.listEvents(id, numberParam(query.limit) ?? 50);
+  });
+
+  app.get('/api/widgets/:id/queue', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false });
+    const rouletteId = String(getPath(widget.config, 'roulette.widgetId') ?? '');
+    return { items: rouletteId ? store.listQueueItems(rouletteId) : [] };
+  });
+
+  app.delete('/api/widgets/:id/queue/:itemId', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id, itemId } = request.params as { id: string; itemId: string };
+    const widget = store.getWidget(id);
+    if (!widget) return reply.code(404).send({ ok: false });
+    const rouletteId = String(getPath(widget.config, 'roulette.widgetId') ?? '');
+    const item = rouletteId
+      ? store.listQueueItems(rouletteId).find((entry) => entry.id === itemId)
+      : undefined;
+    if (!item) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Задание не найдено' } });
+    }
+    store.deleteQueueItem(itemId);
+    await store.persist();
+    return { ok: true };
   });
 
   app.get('/api/history/donations', async (request: FastifyRequest) => {

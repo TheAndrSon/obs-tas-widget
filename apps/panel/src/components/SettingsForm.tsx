@@ -4,10 +4,12 @@ import {
   setPath,
   type PriceRule,
   type SettingField,
+  type SpinTask,
   type WidgetManifest,
 } from '@obs-widgets/core';
 import { Button, Card, ColorField, Field, RangeField, Select, Switch, TextArea, TextInput } from './ui';
 import { ScheduleEditor } from './ScheduleEditor';
+import { TasksEditor } from './TasksEditor';
 
 const GROUP_TITLES: Record<string, string> = {
   source: 'Источник',
@@ -15,12 +17,31 @@ const GROUP_TITLES: Record<string, string> = {
   timer: 'Таймер',
   price: 'Цена и расписание',
   goal: 'Полоска донатов',
+  prize: 'Призовая полоска',
+  roulette: 'Рулетка',
+  spin: 'Прокрут',
+  tasks: 'Задания',
+  queue: 'Очередь',
   appearance: 'Оформление',
   messages: 'Сообщения',
   sources: 'Источники',
 };
 
-const GROUP_ORDER = ['source', 'label', 'timer', 'price', 'goal', 'appearance', 'messages', 'sources'];
+const GROUP_ORDER = [
+  'source',
+  'label',
+  'timer',
+  'price',
+  'goal',
+  'prize',
+  'roulette',
+  'spin',
+  'tasks',
+  'queue',
+  'appearance',
+  'messages',
+  'sources',
+];
 
 export function SettingsForm({
   manifest,
@@ -197,6 +218,17 @@ export function SettingsForm({
           </Field>
         );
       }
+      case 'tasks':
+        return (
+          <div key={field.key} className="field field-wide">
+            <span className="field-label">{field.label}</span>
+            <TasksEditor
+              value={(value as SpinTask[] | undefined) ?? field.default}
+              onChange={(tasks) => setValue(field.key, tasks)}
+            />
+            {field.help ? <p className="field-help">{field.help}</p> : null}
+          </div>
+        );
       default:
         return null;
     }

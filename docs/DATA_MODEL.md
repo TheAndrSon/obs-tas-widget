@@ -196,6 +196,8 @@ create table audit_log (
 | GET | `/api/widgets/:id/donations` | История донатов с фильтрами |
 | POST | `/api/widgets/:id/donations/:donationId/replay` | Повторить донат на экране без начисления |
 | GET | `/api/widgets/:id/events?limit=50` | Лог событий |
+| GET | `/api/widgets/:id/queue` | Задания в очереди виджета |
+| DELETE | `/api/widgets/:id/queue/:itemId` | Удалить задание из очереди |
 | GET | `/api/integrations` | Статусы интеграций |
 | PUT | `/api/integrations/:provider` | Сохранить секреты (шифруются) |
 | DELETE | `/api/integrations/:provider` | Отключить |
@@ -438,6 +440,28 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 
 - `PriceTagState`: `price`, `currency`, `label`, `panelBackground`, `appearance`.
 - `GoalBarState`: `raised`, `goalMax`, `goalPct`, `label`, `currency`, `panelBackground`, `appearance`.
+- `PrizeBarState`: `raised`, `interval`, `max`, `passed`, `segmentPct`, `fillDuration`, `symbol`, `imageUrl`, `active`, `currency`, `panelBackground`, `appearance`.
+- `RouletteState`: `tasks`, `pending`, `spinning`, `lastWinner`, `panelBackground`, `appearance`.
+- `QueueState`: `items`, `title`, `panelBackground`, `appearance`.
+
+### Призовая активность
+
+| Ключ | Виджет | Смысл |
+|---|---|---|
+| `source.widgetId` | prize-bar | Таймер-источник донатов |
+| `roulette.widgetId` | prize-bar, queue | Связанная рулетка |
+| `prize.interval` | prize-bar | Сумма на сегмент |
+| `prize.max` | prize-bar | Шкала полоски |
+| `prize.active` | prize-bar | Принимать донаты в активность |
+| `prize.symbol` / `prize.imageUrl` | prize-bar | Символ или изображение сегмента |
+| `prize.fillDuration` | prize-bar | Скорость заполнения |
+| `prize.rouletteDelay` | prize-bar | Пауза перед прокрутом |
+| `tasks` | roulette | Список `{label, weight}` |
+| `spin.duration` | roulette | Длительность прокрута |
+| `spin.resultHold` | roulette | Показ результата |
+| `queue.title` | queue | Заголовок списка |
+
+Очередь хранится отдельно от виджетов: `queue: QueueItem[]` (`rouletteWidgetId`, `text`, `createdAt`). Задания создаёт рулетка, удаляет панель.
 
 ## 14. История
 
