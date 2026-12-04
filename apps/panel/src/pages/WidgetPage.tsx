@@ -1,14 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronRight,
+  Clock,
+  ExternalLink,
   FlaskConical,
   History as HistoryIcon,
   Link2,
   Minus,
   Palette,
   Pause,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -16,7 +19,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { formatMoney, formatSeconds } from '@obs-widgets/core';
+import { formatMoney, formatTimer } from '@obs-widgets/core';
 import { api, type WidgetDetail } from '../api';
 import { DonationHistory } from '../components/DonationHistory';
 import { SettingsForm } from '../components/SettingsForm';
@@ -26,6 +29,7 @@ import {
   Card,
   CopyField,
   Field,
+  IconButton,
   PageHead,
   PageLoader,
   StatusChip,
@@ -57,6 +61,13 @@ export default function WidgetPage() {
   const [saving, setSaving] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [nameDraft, setNameDraft] = useState('');
+  const [timeHours, setTimeHours] = useState('0');
+  const [timeMinutes, setTimeMinutes] = useState('0');
+  const [timeSeconds, setTimeSeconds] = useState('0');
   const [testName, setTestName] = useState('Тестер');
   const [testAmount, setTestAmount] = useState('100');
   const [testMessage, setTestMessage] = useState('');
@@ -118,6 +129,7 @@ export default function WidgetPage() {
       await api.updateWidget(id, { config });
       const fresh = await api.widget(id);
       setDetail(fresh);
+      setPreviewKey((key) => key + 1);
       toast('Настройки сохранены');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -126,8 +138,34 @@ export default function WidgetPage() {
     }
   };
 
-  const rotateToken = async () => {
-    if (!window.confirm('Старая ссылка перестанет работать. Продолжить?')) return;
+  const openTime = () => {
+    const total = Math.max(0, Math.floor(state?.remaining ?? 0));
+    setTimeHours(String(Math.floor(total / 3600)));
+    setTimeMinutes(String(Math.floor((total % 3600) / 60)));
+    setTimeSeconds(String(total % 60));
+    setTimeOpen(true);
+  };
+
+  const openRename = () => {
+    setNameDraft(detail?.name ?? '');
+    setRenameOpen(true);
+  };
+
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) return;
+    try {
+      await api.updateWidget(id, { name });
+      setDetail((current) => (current ? { ...current, name } : current));
+      setRenameOpen(false);
+      toast('Название сохранено');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    }
+  };
+
+  const rotateToken = async () => {    if (!window.confirm('Старая ссылка перестанет работать. Продолжить?')) return;
     try {
       const updated = await api.rotateToken(id);
       setDetail((current) => (current ? { ...current, ...updated } : current));
@@ -196,7 +234,14 @@ export default function WidgetPage() {
             ? `${detail.manifest.name} · ${detail.manifest.size.w}×${detail.manifest.size.h}`
             : detail.name
         }
-        actions={<StatusChip tone={tone}>{label}</StatusChip>}
+        actions={
+          <>
+            <IconButton label="Переименовать виджет" onClick={openRename}>
+              <Pencil size={16} />
+            </IconButton>
+            <StatusChip tone={tone}>{label}</StatusChip>
+          </>
+        }
       />
 
       {view === 'menu' ? (
@@ -204,7 +249,9 @@ export default function WidgetPage() {
           <Card className="summary-card">
             <div className="summary-top">
               <div>
-                <div className="summary-timer">{state ? formatSeconds(state.remaining) : '—'}</div>
+                <div className="summary-timer">
+                  {state ? formatTimer(state.remaining, state.timeFormat) : '—'}
+                </div>
                 <div className="summary-price">
                   {state ? `${formatMoney(state.price, state.currency)} / мин` : '—'}
                 </div>
@@ -262,6 +309,9 @@ export default function WidgetPage() {
                 onClick={() => void run('reset')}
               >
                 Сброс
+              </Button>
+              <Button icon={<Clock size={16} />} onClick={openTime}>
+                Время
               </Button>
               <Button icon={<FlaskConical size={16} />} onClick={() => setTestOpen(true)}>
                 Тест-донат
@@ -336,6 +386,35 @@ export default function WidgetPage() {
 
       {view === 'design' ? (
         <>
+          <Card padded={false}>
+            <div className="preview-head">
+              <span>Превью · прозрачность и текущие настройки</span>
+              <div className="preview-actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => setPreviewKey((key) => key + 1)}
+                >
+                  Обновить
+                </Button>
+                <a className="btn btn-ghost btn-sm" href={detail.url} target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} />
+                  <span>Открыть</span>
+                </a>
+              </div>
+            </div>
+            <div className="preview-checker">
+              <div className="preview-ratio">
+                <iframe
+                  key={previewKey}
+                  src={`${detail.url}?scene=1&v=${previewKey}`}
+                  title="Превью виджета"
+                />
+              </div>
+            </div>
+          </Card>
+
           <SettingsForm
             manifest={detail.manifest}
             config={detail.config}
@@ -351,7 +430,7 @@ export default function WidgetPage() {
               <h2>Глубокие настройки дизайна</h2>
               <p className="muted">
                 Скоро: пресеты, шрифты, анимации, фоны, положение элементов и отдельная тема для
-                каждой сцены. Сейчас можно менять акцент, цвет текста и плотность стекла.
+                каждой сцены. Сейчас можно менять акцент, цвет текста, фон панели и плотность стекла.
               </p>
             </div>
           </Card>
@@ -369,7 +448,12 @@ export default function WidgetPage() {
           Добавьте источник «Браузер» и вставьте ссылку. Размер источника —{' '}
           {detail.manifest.size.w}×{detail.manifest.size.h}.
         </p>
+        <p className="copy-label">Весь виджет · 1920×1080</p>
         <CopyField value={detail.url} />
+        <p className="copy-label">Только цена · источник 640×220</p>
+        <CopyField value={`${detail.url}?view=price`} />
+        <p className="copy-label">Только полоска · источник 960×260</p>
+        <CopyField value={`${detail.url}?view=goal`} />
         <ul className="hint-list">
           <li>
             «Не выключать источник, когда он не виден» — {shutdown ? 'можно не трогать' : 'включить'}.
@@ -385,6 +469,80 @@ export default function WidgetPage() {
             Готово
           </Button>
         </div>
+      </Sheet>
+
+      <Sheet open={timeOpen} onClose={() => setTimeOpen(false)} title="Установить время">
+        <form
+          className="test-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const seconds =
+              Number(timeHours) * 3600 + Number(timeMinutes) * 60 + Number(timeSeconds);
+            void run('reset', { seconds: Number.isFinite(seconds) ? seconds : 0 });
+            setTimeOpen(false);
+          }}
+        >
+          <div className="time-grid">
+            <Field label="Часы" htmlFor="time-hours">
+              <TextInput
+                id="time-hours"
+                type="number"
+                min={0}
+                value={timeHours}
+                onChange={(event) => setTimeHours(event.target.value)}
+              />
+            </Field>
+            <Field label="Минуты" htmlFor="time-minutes">
+              <TextInput
+                id="time-minutes"
+                type="number"
+                min={0}
+                max={59}
+                value={timeMinutes}
+                onChange={(event) => setTimeMinutes(event.target.value)}
+              />
+            </Field>
+            <Field label="Секунды" htmlFor="time-seconds">
+              <TextInput
+                id="time-seconds"
+                type="number"
+                min={0}
+                max={59}
+                value={timeSeconds}
+                onChange={(event) => setTimeSeconds(event.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="sheet-actions">
+            <Button type="button" variant="ghost" onClick={() => setTimeOpen(false)}>
+              Отмена
+            </Button>
+            <Button type="submit" variant="primary">
+              Установить
+            </Button>
+          </div>
+        </form>
+      </Sheet>
+
+      <Sheet open={renameOpen} onClose={() => setRenameOpen(false)} title="Название виджета">
+        <form className="test-form" onSubmit={saveName}>
+          <Field label="Название" htmlFor="widget-name">
+            <TextInput
+              id="widget-name"
+              value={nameDraft}
+              autoFocus
+              onChange={(event) => setNameDraft(event.target.value)}
+            />
+          </Field>
+          <div className="sheet-actions">
+            <Button type="button" variant="ghost" onClick={() => setRenameOpen(false)}>
+              Отмена
+            </Button>
+            <Button type="submit" variant="primary">
+              Сохранить
+            </Button>
+          </div>
+        </form>
       </Sheet>
 
       <Sheet open={testOpen} onClose={() => setTestOpen(false)} title="Тестовый донат">

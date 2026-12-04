@@ -90,6 +90,11 @@ export class DonateTimerRuntime {
     return typeof value === 'string' ? value : fallback;
   }
 
+  private bool(path: string, fallback: boolean): boolean {
+    const value = getPath(this.widget.config, path);
+    return typeof value === 'boolean' ? value : fallback;
+  }
+
   private get currency(): string {
     return this.string('price.currency', 'RUB');
   }
@@ -127,22 +132,72 @@ export class DonateTimerRuntime {
 
   publicState(): TimerPublicState {
     const remaining = Math.max(0, Math.round(this.state.remaining * 100) / 100);
-    const goalMax = Math.max(0, this.number('goal.max', 10_000));
-    const timerBarMax = Math.max(0, this.number('timer.timerBarMax', 3600));
+    const goalRaised = Math.round(this.state.goalRaised * 100) / 100;
+    const singleGoal = Math.max(0, this.number('goal.max', 10_000));
+    const goalShowStages = this.bool('goal.showStages', false);
+    const rawStages = getPath(this.widget.config, 'goal.stages');
+    const stages = Array.isArray(rawStages)
+      ? [...new Set(rawStages.filter((value): value is number => typeof value === 'number' && value > 0))].sort(
+          (a, b) => a - b,
+        )
+      : [];
+
+    let goalStart = 0;
+    let goalEnd = singleGoal;
+    let goalPct = percent(goalRaised, singleGoal);
+    let goalStageIndex = 0;
+    let goalStagesTotal = 0;
+    let goalPassed = 0;
+    let goalOverLimit = false;
+
+    if (goalShowStages && stages.length > 0) {
+      goalStagesTotal = stages.length;
+      const index = stages.findIndex((stage) => goalRaised < stage);
+      if (index === -1) {
+        goalStageIndex = stages.length;
+        goalStart = stages.length > 1 ? (stages[stages.length - 2] ?? 0) : 0;
+        goalEnd = stages[stages.length - 1] ?? singleGoal;
+        goalPct = 100;
+        goalPassed = stages.length;
+        goalOverLimit = true;
+      } else {
+        goalStageIndex = index + 1;
+        goalStart = index > 0 ? (stages[index - 1] ?? 0) : 0;
+        goalEnd = stages[index] ?? singleGoal;
+        goalPct = percent(goalRaised - goalStart, goalEnd - goalStart);
+        goalPassed = index;
+      }
+    }
+
+    const timerBarMax = Math.max(0, this.number('timer.timerBarMax', 86_400));
+    const timeFormat = this.string('timer.timeFormat', 'hhmmss') === 'ddhhmmss' ? 'ddhhmmss' : 'hhmmss';
+
     return {
       remaining,
       paused: this.state.paused,
       running: remaining > 0 && !this.state.paused,
       price: this.state.currentPrice,
       currency: this.currency,
-      goalRaised: Math.round(this.state.goalRaised * 100) / 100,
-      goalMax,
+      goalRaised,
+      goalMax: goalEnd,
       goalEnabled: getPath(this.widget.config, 'goal.enabled') !== false,
       goalLabel: this.string('goal.label', 'Цель'),
+      goalStart,
+      goalEnd,
+      goalStageIndex,
+      goalStagesTotal,
+      goalPassed,
+      goalOverLimit,
+      goalShowStages,
       timerBarMax,
       timerBarPct: percent(remaining, timerBarMax),
-      goalPct: percent(this.state.goalRaised, goalMax),
-      totalDonated: Math.round(this.state.goalRaised * 100) / 100,
+      goalPct,
+      totalDonated: goalRaised,
+      timeFormat,
+      showTimerBar: this.bool('timer.showBar', true),
+      showPrice: this.bool('appearance.showPrice', false),
+      panelBackground: this.bool('appearance.background', true),
+      donationOverlay: this.bool('appearance.donationOverlay', true),
       endedMessage: this.string('messages.ended', 'время вышло!'),
       appearance: {
         accent: this.string('appearance.accent', '#A78BFA'),
@@ -416,7 +471,10 @@ export class DonateTimerRuntime {
       case 'test-donation': {
         const amount = Number(payload.amount ?? this.state.currentPrice);
         const result = await this.applyDonation({
-          provider: 'test',
+          provider:
+            typeof payload.provider === 'string' && payload.provider.trim()
+              ? payload.provider.trim()
+              : 'test',
           externalId: `test-${Date.now()}-${randomUUID()}`,
           name: typeof payload.name === 'string' ? payload.name : 'Тестер',
           amount,

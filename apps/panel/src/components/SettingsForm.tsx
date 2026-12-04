@@ -8,6 +8,7 @@ import {
 } from '@obs-widgets/core';
 import { Button, Card, ColorField, Field, RangeField, Select, Switch, TextArea, TextInput } from './ui';
 import { ScheduleEditor } from './ScheduleEditor';
+import { StagesEditor } from './StagesEditor';
 
 const GROUP_TITLES: Record<string, string> = {
   timer: 'Таймер',
@@ -162,6 +163,17 @@ export function SettingsForm({
             <ScheduleEditor
               value={((value as PriceRule[] | undefined) ?? field.default) as PriceRule[]}
               onChange={(rules) => setValue(field.key, rules)}
+            />
+            {field.help ? <p className="field-help">{field.help}</p> : null}
+          </div>
+        );
+      case 'stages':
+        return (
+          <div key={field.key} className="field field-wide">
+            <span className="field-label">{field.label}</span>
+            <StagesEditor
+              value={(value as number[] | undefined) ?? field.default}
+              onChange={(stages) => setValue(field.key, stages)}
             />
             {field.help ? <p className="field-help">{field.help}</p> : null}
           </div>

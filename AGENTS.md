@@ -10,7 +10,7 @@
 - `obs-websocket` встроен: `core\obs-websocket\obs-websocket.dll`, порт 4455 (Tools → WebSocket Server Settings).
 
 ## Статус
-Фаза 1 + каталог и меню виджета. Донат-тикер проверен в OBS 33. Следующая — настройки полоски и дизайна, затем второй виджет.
+Фаза 1 + расширения: каталог, меню, ручное время, форматы, этапы цели, прозрачный фон, отдельные источники цены/полоски, интеграции-заглушка с тестовым донатом. Проверено в OBS 33.
 
 ## Команды
 - install: `npm install`
@@ -19,16 +19,18 @@
 - test: `npm test` — Vitest
 - typecheck: `npm run typecheck`
 - start: `npm start` — сервер без watch
-- OBS-тест: `node scripts/obs-test.mjs "<widget-url>" "OBS Widgets Test" "Donate Timer"`
+- OBS-тест: `node scripts/obs-test.mjs "<widget-url>" "OBS Widgets Test"`
+- OBS-скриншот: `node scripts/obs-shot.mjs "Donate Timer" "%TEMP%\shot.png" 1000`
 
 ## Структура
 - `apps/server/` — Fastify: API, WS, статика виджетов, интеграции
 - `apps/server/src/runtime/` — движок донат-тикера (тик, донаты, цена, действия)
 - `apps/server/public/` — собранные виджеты, генерируется, не в git
-- `apps/panel/` — React-панель (Дашборд, Каталог, Меню виджета, Настройки)
+- `apps/panel/` — React-панель (Дашборд, Каталог, Меню виджета, Интеграции, Настройки)
 - `packages/core/` — схемы, типы, форматтеры, расписание цены
 - `widgets/<id>/` — исходники оверлеев: `widget.json` + `index.html` + `main.ts`
-- `scripts/obs-test.mjs` — сцена и скриншот через OBS WebSocket
+- `scripts/obs-test.mjs` — сцена и три источника через OBS WebSocket
+- `scripts/obs-shot.mjs` — одиночный скриншот источника
 - `data/` — локальная база `db.json`, не в git
 - `docs/` — продукт, дизайн, данные, роадмап
 

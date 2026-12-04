@@ -1,3 +1,6 @@
+type TimeFormat = 'hhmmss' | 'ddhhmmss';
+type ViewMode = 'full' | 'price' | 'goal';
+
 type WidgetState = {
   remaining: number;
   paused: boolean;
@@ -6,10 +9,22 @@ type WidgetState = {
   currency: string;
   goalRaised: number;
   goalMax: number;
-  timerBarMax: number;
   goalEnabled: boolean;
   goalLabel: string;
+  goalStart: number;
+  goalEnd: number;
+  goalStageIndex: number;
+  goalStagesTotal: number;
+  goalPassed: number;
+  goalOverLimit: boolean;
+  goalShowStages: boolean;
+  timerBarMax: number;
   goalPct: number;
+  timeFormat: TimeFormat;
+  showTimerBar: boolean;
+  showPrice: boolean;
+  panelBackground: boolean;
+  donationOverlay: boolean;
   endedMessage: string;
   appearance: { accent: string; text: string; glass: number };
 };
@@ -32,22 +47,34 @@ const SYMBOLS: Record<string, string> = {
   BYN: 'Br',
 };
 
-const stage = document.querySelector<HTMLElement>('.stage')!;
+const search = new URLSearchParams(location.search);
+const viewParam = search.get('view');
+const viewMode: ViewMode =
+  viewParam === 'price' || viewParam === 'goal' ? viewParam : 'full';
+const sceneBackdrop = location.pathname.startsWith('/preview/') || search.get('scene') === '1';
+
 const panel = document.querySelector<HTMLElement>('.panel')!;
+const priceEl = document.getElementById('price')!;
 const timerEl = document.getElementById('timer')!;
+const timerBar = document.getElementById('timerBar')!;
 const endedEl = document.getElementById('ended')!;
 const priceValue = document.getElementById('priceValue')!;
 const priceCurrency = document.getElementById('priceCurrency')!;
 const timerFill = document.getElementById('timerFill')!;
 const goalEl = document.getElementById('goal')!;
 const goalLabel = document.getElementById('goalLabel')!;
+const goalStage = document.getElementById('goalStage')!;
 const goalValue = document.getElementById('goalValue')!;
 const goalFill = document.getElementById('goalFill')!;
-const toast = document.getElementById('toast')!;
-const toastName = document.getElementById('toastName')!;
-const toastTime = document.getElementById('toastTime')!;
-const toastAmount = document.getElementById('toastAmount')!;
+const timerEvent = document.getElementById('timerEvent')!;
+const eventBadge = document.getElementById('eventBadge')!;
+const eventName = document.getElementById('eventName')!;
+const eventTime = document.getElementById('eventTime')!;
+const eventAmount = document.getElementById('eventAmount')!;
 const statusEl = document.getElementById('status')!;
+
+document.body.classList.add(`view-${viewMode}`);
+if (sceneBackdrop) document.body.classList.add('preview-scene');
 
 let state: WidgetState | null = null;
 let baseRemaining = 0;
@@ -56,8 +83,8 @@ let running = false;
 
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 const isPreview = location.pathname.startsWith('/preview/');
-const queue: DonationPayload[] = [];
-let toastBusy = false;
+const eventQueue: DonationPayload[] = [];
+let eventBusy = false;
 
 const PREVIEW_STATE: WidgetState = {
   remaining: 1830,
@@ -67,22 +94,43 @@ const PREVIEW_STATE: WidgetState = {
   currency: 'RUB',
   goalRaised: 3250,
   goalMax: 10000,
-  timerBarMax: 3600,
   goalEnabled: true,
   goalLabel: 'Цель',
+  goalStart: 0,
+  goalEnd: 10000,
+  goalStageIndex: 0,
+  goalStagesTotal: 0,
+  goalPassed: 0,
+  goalOverLimit: false,
+  goalShowStages: false,
+  timerBarMax: 86400,
   goalPct: 32.5,
+  timeFormat: 'hhmmss',
+  showTimerBar: true,
+  showPrice: false,
+  panelBackground: true,
+  donationOverlay: true,
   endedMessage: 'время вышло!',
   appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55 },
 };
 
-function formatSeconds(total: number): string {
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatTimer(total: number, mode: TimeFormat): string {
   const seconds = Math.max(0, Math.ceil(total));
+  if (mode === 'ddhhmmss') {
+    const days = Math.floor(seconds / 86_400);
+    const hours = Math.floor((seconds % 86_400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const rest = seconds % 60;
+    return `${pad(days)}:${pad(hours)}:${pad(minutes)}:${pad(rest)}`;
+  }
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const rest = seconds % 60;
-  const pad = (value: number) => String(value).padStart(2, '0');
-  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(rest)}`;
-  return `${pad(minutes)}:${pad(rest)}`;
+  return `${pad(hours)}:${pad(minutes)}:${pad(rest)}`;
 }
 
 function formatAmount(value: number): string {
@@ -105,6 +153,15 @@ function applyAppearance(appearance: WidgetState['appearance']): void {
   if (typeof appearance.glass === 'number') root.setProperty('--glass', String(appearance.glass));
 }
 
+function stageText(next: WidgetState): string {
+  if (!next.goalShowStages || next.goalStagesTotal === 0) return '';
+  const index = Math.min(next.goalStageIndex, next.goalStagesTotal);
+  let text = `Этап ${index} из ${next.goalStagesTotal}`;
+  if (next.goalPassed > 0) text += ` · пройдено ${next.goalPassed}`;
+  if (next.goalOverLimit) text += ' · сверх';
+  return text;
+}
+
 function applyState(next: WidgetState): void {
   state = next;
   baseRemaining = next.remaining;
@@ -115,15 +172,22 @@ function applyState(next: WidgetState): void {
   priceValue.textContent = formatAmount(next.price);
   priceCurrency.textContent = symbol(next.currency);
 
-  goalEl.hidden = !next.goalEnabled;
+  const money = symbol(next.currency);
   goalLabel.textContent = next.goalLabel;
-  goalValue.textContent = `${formatAmount(next.goalRaised)} / ${formatAmount(next.goalMax)} ${symbol(next.currency)}`;
+  goalValue.textContent = `${formatAmount(next.goalRaised)} / ${formatAmount(next.goalEnd)} ${money}`;
+  goalStage.textContent = stageText(next);
   goalFill.style.width = `${next.goalPct}%`;
+
+  priceEl.hidden = viewMode === 'price' ? false : viewMode === 'full' ? !next.showPrice : true;
+  goalEl.hidden = viewMode === 'goal' ? false : !next.goalEnabled;
+  timerBar.hidden = !next.showTimerBar;
+
+  panel.classList.toggle('no-bg', !next.panelBackground);
+  priceEl.classList.toggle('no-bg', !next.panelBackground);
 
   endedEl.textContent = next.endedMessage;
   endedEl.hidden = next.remaining > 0;
   panel.classList.toggle('ended', next.remaining <= 0);
-  document.body.dataset.connected = '1';
 }
 
 function currentLeft(): number {
@@ -141,65 +205,79 @@ function paint(now: number): void {
       baseTimestamp = performance.now();
     }
     const left = currentLeft();
-    timerEl.textContent = formatSeconds(left);
+    const mode = state?.timeFormat ?? 'hhmmss';
+
+    timerEl.textContent = formatTimer(left, mode);
     timerEl.classList.toggle('long', left >= 3600);
+    timerEl.classList.toggle('dd', mode === 'ddhhmmss');
     panel.classList.toggle('low', left > 0 && left <= 60);
     panel.classList.toggle('ended', left <= 0);
     endedEl.hidden = left > 0;
-    timerFill.style.width = `${percent(left, state?.timerBarMax ?? 3600)}%`;
+    timerFill.style.width = `${percent(left, state?.timerBarMax ?? 86_400)}%`;
   }
   requestAnimationFrame(paint);
 }
 requestAnimationFrame(paint);
 
+const stageSize =
+  viewMode === 'price'
+    ? { w: 640, h: 220 }
+    : viewMode === 'goal'
+      ? { w: 960, h: 260 }
+      : { w: 1920, h: 1080 };
+
 function fit(): void {
-  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-  document.documentElement.style.setProperty('--scale', String(scale));
+  const scale = Math.min(window.innerWidth / stageSize.w, window.innerHeight / stageSize.h);
+  const root = document.documentElement.style;
+  root.setProperty('--scale', String(scale));
+  root.setProperty('--stage-w', `${stageSize.w}px`);
+  root.setProperty('--stage-h', `${stageSize.h}px`);
 }
 window.addEventListener('resize', fit);
 fit();
 
-function nextToast(): void {
-  const item = queue.shift();
+function nextEvent(): void {
+  const item = eventQueue.shift();
   if (!item) {
-    toastBusy = false;
+    eventBusy = false;
     return;
   }
-  toastBusy = true;
-
-  toast.querySelector('.toast-badge')?.remove();
-  if (!item.counted) {
-    const badge = document.createElement('span');
-    badge.className = 'toast-badge';
-    badge.textContent = 'повтор';
-    toast.insertBefore(badge, toastName);
+  if (viewMode !== 'full' || !state?.donationOverlay) {
+    eventBusy = false;
+    return;
   }
 
-  toastName.textContent = item.name;
-  toastTime.textContent = `+${formatSeconds(item.seconds)}`;
-  toastAmount.textContent = `${formatAmount(item.amount)} ${symbol(item.currency)}`;
+  eventBusy = true;
+  eventBadge.hidden = item.counted;
+  eventName.textContent = item.name;
+  const human =
+    item.seconds >= 60
+      ? `${Math.floor(item.seconds / 60)}:${pad(item.seconds % 60)}`
+      : `${item.seconds} сек`;
+  eventTime.textContent = `+${human}`;
+  eventAmount.textContent = `${formatAmount(item.amount)} ${symbol(item.currency)}`;
 
-  toast.hidden = false;
-  toast.classList.remove('out');
+  timerEvent.hidden = false;
+  panel.classList.remove('eventing');
+  void timerEvent.offsetWidth;
+  panel.classList.add('eventing');
+
   window.setTimeout(() => {
-    toast.classList.add('out');
-    window.setTimeout(() => {
-      toast.hidden = true;
-      toast.classList.remove('out');
-      nextToast();
-    }, 340);
-  }, 4600);
+    panel.classList.remove('eventing');
+    timerEvent.hidden = true;
+    window.setTimeout(nextEvent, 180);
+  }, 2700);
 }
 
-function enqueueToast(payload: DonationPayload): void {
-  queue.push(payload);
-  if (!toastBusy) nextToast();
+function enqueueEvent(payload: DonationPayload): void {
+  if (viewMode !== 'full' || !state?.donationOverlay) return;
+  eventQueue.push(payload);
+  if (!eventBusy) nextEvent();
 }
 
 function handleEvent(payload: { kind: string; data: unknown }): void {
   if (payload.kind === 'donation' || payload.kind === 'donation-replay') {
-    const data = payload.data as DonationPayload;
-    enqueueToast(data);
+    enqueueEvent(payload.data as DonationPayload);
   }
   if (payload.kind === 'price-changed') {
     const data = payload.data as { price: number; currency: string };
@@ -271,11 +349,10 @@ function connect(): void {
 }
 
 if (isPreview) {
-  document.body.classList.add('preview-scene');
   setStatus('online');
   applyState(PREVIEW_STATE);
   window.setTimeout(() => {
-    enqueueToast({
+    enqueueEvent({
       donationId: 'preview-1',
       name: 'Nikita',
       amount: 100,
@@ -290,5 +367,4 @@ if (isPreview) {
   connect();
 }
 
-// небольшая подсказка в консоли для отладки в OBS
-console.info('[donate-timer] token:', token, 'stage:', stage ? 'ok' : 'missing');
+console.info('[donate-timer] token:', token, 'view:', viewMode);

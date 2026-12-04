@@ -762,6 +762,125 @@ button {
   font-size: 13px;
 }
 
+/* ---------------------------------------------------------------- stages */
+
+.stages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-num {
+  width: 70px;
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stage-row .input {
+  height: 38px;
+}
+
+.copy-label {
+  margin: 14px 0 6px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.copy-label:first-of-type {
+  margin-top: 0;
+}
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+/* ---------------------------------------------------------------- integrations */
+
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.integration-card.card-padded {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.integration-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--outline);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+
+.integration-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.integration-text strong {
+  font-size: 14px;
+}
+
+.integration-text span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.integration-note {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.test-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.test-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.test-result.ok {
+  color: var(--success);
+}
+
+.test-result.error {
+  color: var(--danger);
+}
+
 /* ---------------------------------------------------------------- chips */
 
 .chip {

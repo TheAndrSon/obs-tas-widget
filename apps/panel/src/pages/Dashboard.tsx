@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, LayoutGrid, Plus } from 'lucide-react';
-import { formatMoney, formatSeconds } from '@obs-widgets/core';
+import { formatMoney, formatTimer } from '@obs-widgets/core';
 import { api, type WidgetSummary } from '../api';
 import { Button, Card, EmptyState, PageHead, PageLoader, StatusChip, useToast } from '../components/ui';
 
@@ -105,7 +105,7 @@ function WidgetCard({
           <StatusChip tone={tone}>{label}</StatusChip>
         </div>
 
-        <div className="widget-timer">{state ? formatSeconds(state.remaining) : '—'}</div>
+        <div className="widget-timer">{state ? formatTimer(state.remaining, state.timeFormat) : '—'}</div>
 
         <div className="widget-meta">
           <span>{state ? `${formatMoney(state.price, state.currency)} / мин` : '—'}</span>

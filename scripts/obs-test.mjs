@@ -5,10 +5,9 @@ import WebSocket from 'ws';
 
 const widgetUrl = process.argv[2];
 const sceneName = process.argv[3] ?? 'OBS Widgets Test';
-const sourceName = process.argv[4] ?? 'Donate Timer';
 
 if (!widgetUrl) {
-  console.error('usage: node scripts/obs-test.mjs <widget-url> [scene] [source]');
+  console.error('usage: node scripts/obs-test.mjs <widget-url> [scene]');
   process.exit(1);
 }
 
@@ -40,6 +39,36 @@ function request(type, requestData = {}) {
   });
 }
 
+async function ensureSource(name, url, width, height, x, y) {
+  const settings = {
+    url,
+    width,
+    height,
+    shutdown: false,
+    reroute_audio: false,
+  };
+  const inputs = await request('GetInputList');
+  const exists = inputs.inputs.some((input) => input.inputName === name);
+  if (exists) {
+    await request('SetInputSettings', { inputName: name, inputSettings: settings, overlay: true });
+  } else {
+    await request('CreateInput', {
+      sceneName,
+      inputName: name,
+      inputKind: 'browser_source',
+      inputSettings: settings,
+      sceneItemEnabled: true,
+    });
+  }
+  const { sceneItemId } = await request('GetSceneItemId', { sceneName, sourceName: name });
+  await request('SetSceneItemTransform', {
+    sceneName,
+    sceneItemId,
+    sceneItemTransform: { positionX: x, positionY: y, alignment: 5 },
+  });
+  return sceneItemId;
+}
+
 async function run() {
   const sceneList = await request('GetSceneList');
   if (!sceneList.scenes.some((scene) => scene.sceneName === sceneName)) {
@@ -47,43 +76,41 @@ async function run() {
     console.log(`создана сцена «${sceneName}»`);
   }
 
-  const settings = {
-    url: widgetUrl,
-    width: 1920,
-    height: 1080,
-    shutdown: false,
-    reroute_audio: false,
-  };
-
-  const inputs = await request('GetInputList');
-  const exists = inputs.inputs.some((input) => input.inputName === sourceName);
-  if (exists) {
-    await request('SetInputSettings', { inputName: sourceName, inputSettings: settings, overlay: true });
-    console.log(`обновлён источник «${sourceName}»`);
-  } else {
-    await request('CreateInput', {
-      sceneName,
-      inputName: sourceName,
-      inputKind: 'browser_source',
-      inputSettings: settings,
-      sceneItemEnabled: true,
-    });
-    console.log(`создан источник «${sourceName}»`);
-  }
+  await ensureSource('Donate Timer', widgetUrl, 1920, 1080, 0, 0);
+  await ensureSource('Donate Price', `${widgetUrl}?view=price`, 640, 220, 80, 80);
+  await ensureSource('Donate Goal', `${widgetUrl}?view=goal`, 960, 260, 480, 780);
 
   await request('SetCurrentProgramScene', { sceneName });
-  await sleep(7000);
+  await sleep(8000);
 
   const screenshot = path.join(process.env.TEMP ?? '.', 'obs-widget.png');
   await request('SaveSourceScreenshot', {
-    sourceName,
+    sourceName: 'Donate Timer',
     imageFormat: 'png',
     imageFilePath: screenshot,
     width: 1920,
     height: 1080,
   });
 
-  console.log(JSON.stringify({ ok: true, sceneName, sourceName, screenshot }, null, 2));
+  await request('SaveSourceScreenshot', {
+    sourceName: 'Donate Price',
+    imageFormat: 'png',
+    imageFilePath: path.join(process.env.TEMP ?? '.', 'obs-widget-price.png'),
+    width: 640,
+    height: 220,
+  });
+
+  await request('SaveSourceScreenshot', {
+    sourceName: 'Donate Goal',
+    imageFormat: 'png',
+    imageFilePath: path.join(process.env.TEMP ?? '.', 'obs-widget-goal.png'),
+    width: 960,
+    height: 260,
+  });
+
+  console.log(
+    JSON.stringify({ ok: true, sceneName, sources: ['Donate Timer', 'Donate Price', 'Donate Goal'], screenshot }, null, 2),
+  );
   return screenshot;
 }
 

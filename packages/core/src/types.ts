@@ -10,7 +10,8 @@ export type SettingField =
   | (BaseSetting & { type: 'select'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
   | (BaseSetting & { type: 'color'; default: string })
-  | (BaseSetting & { type: 'schedule'; default: PriceRule[] });
+  | (BaseSetting & { type: 'schedule'; default: PriceRule[] })
+  | (BaseSetting & { type: 'stages'; default: number[] });
 
 export type PriceRuleOp = 'add' | 'percent' | 'set';
 export type PriceRuleKind = 'once' | 'daily' | 'weekly';
@@ -90,10 +91,22 @@ export type TimerPublicState = {
   goalMax: number;
   goalEnabled: boolean;
   goalLabel: string;
+  goalStart: number;
+  goalEnd: number;
+  goalStageIndex: number;
+  goalStagesTotal: number;
+  goalPassed: number;
+  goalOverLimit: boolean;
+  goalShowStages: boolean;
   timerBarMax: number;
   timerBarPct: number;
   goalPct: number;
   totalDonated: number;
+  timeFormat: 'hhmmss' | 'ddhhmmss';
+  showTimerBar: boolean;
+  showPrice: boolean;
+  panelBackground: boolean;
+  donationOverlay: boolean;
   endedMessage: string;
   appearance: { accent: string; text: string; glass: number };
 };

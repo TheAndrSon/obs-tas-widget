@@ -36,8 +36,8 @@ body.preview-scene {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 1920px;
-  height: 1080px;
+  width: var(--stage-w, 1920px);
+  height: var(--stage-h, 1080px);
   transform: translate(-50%, -50%) scale(var(--scale));
   transform-origin: center center;
   pointer-events: none;
@@ -106,6 +106,10 @@ body.preview-scene {
   transform: translateY(-2px);
 }
 
+.price[hidden] {
+  display: none !important;
+}
+
 /* ---------------------------------------------------------------- панель */
 
 .panel {
@@ -158,6 +162,11 @@ body.preview-scene {
   font-size: 138px;
 }
 
+.timer.dd {
+  font-size: 106px;
+  letter-spacing: 0.005em;
+}
+
 .panel.low .timer {
   color: #f2c879;
   animation: lowPulse 1.2s ease-in-out infinite;
@@ -174,6 +183,72 @@ body.preview-scene {
   color: color-mix(in srgb, var(--text) 62%, transparent);
   text-transform: lowercase;
   padding: 42px 0;
+}
+
+/* ---------------------------------------------------------------- донат на цифрах */
+
+.timer-event {
+  position: absolute;
+  top: 58px;
+  left: 0;
+  right: 0;
+  height: 196px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+  animation: eventIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.timer-event[hidden] {
+  display: none !important;
+}
+
+.panel.eventing .timer {
+  opacity: 0;
+}
+
+.event-badge {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.event-badge[hidden] {
+  display: none;
+}
+
+.event-name {
+  max-width: 680px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.event-time {
+  color: var(--accent);
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.event-amount {
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 /* ---------------------------------------------------------------- полоски */
@@ -226,7 +301,7 @@ body.preview-scene {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 10px;
 }
 
@@ -236,6 +311,18 @@ body.preview-scene {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+.goal-stage {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+  white-space: nowrap;
+}
+
+.goal-stage:empty {
+  display: none;
 }
 
 .goal-value {
@@ -360,6 +447,62 @@ body.preview-scene {
   box-shadow: 0 0 12px rgba(255, 143, 143, 0.8);
 }
 
+/* ---------------------------------------------------------------- режимы источника */
+
+.glass.no-bg {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.glass.no-bg::before {
+  display: none;
+}
+
+body.view-price .panel,
+body.view-price .status {
+  display: none;
+}
+
+body.view-price .price {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+  animation: none;
+}
+
+body.view-goal .price,
+body.view-goal .status {
+  display: none;
+}
+
+body.view-goal .panel {
+  width: 880px;
+  padding: 30px 40px;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+  animation: none;
+}
+
+body.view-goal .caption,
+body.view-goal .timer,
+body.view-goal .ended,
+body.view-goal .timer-event,
+body.view-goal .timer-bar {
+  display: none;
+}
+
+body.view-goal .bars {
+  margin-top: 0;
+}
+
+body.view-goal .goal {
+  margin-top: 0;
+}
+
 /* ---------------------------------------------------------------- анимации */
 
 @keyframes panelIn {
@@ -406,6 +549,17 @@ body.preview-scene {
   to {
     opacity: 0;
     transform: translate(-50%, -14px) scale(0.97);
+  }
+}
+
+@keyframes eventIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

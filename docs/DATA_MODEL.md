@@ -241,7 +241,7 @@ create table audit_log (
 | `add-time` | `{ seconds: number }` | donate-timer, countdown |
 | `pause` / `resume` | `{}` | donate-timer, countdown |
 | `reset` | `{ seconds?: number }` | donate-timer, countdown |
-| `test-donation` | `{ name?, amount, message? }` | donate-timer, goal |
+| `test-donation` | `{ name?, amount, message?, provider? }` | donate-timer, goal |
 | `replay-donation` | `{ donationId }` | donate-timer, goal |
 | `set-price` | `{ price, applyTo?: 'base' }` | donate-timer |
 | `reset-price` | `{}` — пересчитать от базы | donate-timer |
@@ -380,7 +380,9 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 |---|---|---|---|
 | `timer.initialSeconds` | number | `1800` | Время при сбросе |
 | `timer.maxSeconds` | number | `0` | Потолок, `0` — без |
-| `timer.timerBarMax` | number | `3600` | Шкала полосы таймера |
+| `timer.timerBarMax` | number | `86400` | Шкала полосы таймера (сутки) |
+| `timer.showBar` | boolean | `true` | Показывать полосу таймера |
+| `timer.timeFormat` | string | `hhmmss` | `hhmmss` или `ddhhmmss` |
 | `price.base` | number | `50` | Цена минуты |
 | `price.currency` | string | `RUB` | Базовая валюта |
 | `price.rates.USD` | number | `90` | Курс к базовой |
@@ -392,9 +394,14 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `goal.enabled` | boolean | `true` | Показывать полосу донатов |
 | `goal.label` | string | `Цель` | Подпись полосы |
 | `goal.max` | number | `10000` | Независимая шкала донатов |
+| `goal.showStages` | boolean | `false` | Включить этапы цели |
+| `goal.stages` | number[] | `[]` | Суммы этапов по возрастанию |
 | `appearance.accent` | color | `#A78BFA` | Акцент оверлея |
 | `appearance.text` | color | `#F2EDE7` | Цвет текста |
 | `appearance.glass` | `0.35–0.85` | `0.55` | Плотность стекла |
+| `appearance.showPrice` | boolean | `false` | Показывать цену в основном тикере |
+| `appearance.background` | boolean | `true` | Фон стеклянной панели |
+| `appearance.donationOverlay` | boolean | `true` | Донат на цифрах таймера |
 | `messages.ended` | string | `время вышло!` | Текст при нуле |
 | `sources.webhookSecret` | string | random | Секрет вебхука, скрыт из публичного конфига |
 
@@ -409,4 +416,15 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `lastRuleRuns` | Отметки срабатывания правил |
 | `updatedAt` | Время сохранения состояния |
 
-Публичный `TimerPublicState` дополнительно отдаёт вычисленные `running`, `timerBarPct`, `goalPct`, `goalEnabled`, `goalLabel`.
+Публичный `TimerPublicState` дополнительно отдаёт вычисленные `running`, `timerBarPct`, `goalPct`, `goalEnabled`, `goalLabel`, `timeFormat`, `showTimerBar`, `showPrice`, `panelBackground`, `donationOverlay`, `goalStart`, `goalEnd`, `goalStageIndex`, `goalStagesTotal`, `goalPassed`, `goalOverLimit`, `goalShowStages`.
+
+### Режимы источника
+
+Один и тот же виджет отдаёт три представления по query-параметру:
+
+| URL | Размер источника | Что рендерит |
+|---|---|---|
+| `/w/<token>` | 1920×1080 | Полный оверлей |
+| `/w/<token>?view=price` | 640×220 | Только цена за минуту |
+| `/w/<token>?view=goal` | 960×260 | Только полоска цели |
+| `/w/<token>?scene=1` | — | Тёмная сцена для превью в панели |

@@ -23,6 +23,24 @@ export function formatSeconds(totalSeconds: number, forceHours = false): string 
   return `${pad(minutes)}:${pad(rest)}`;
 }
 
+export type TimeFormat = 'hhmmss' | 'ddhhmmss';
+
+export function formatTimer(totalSeconds: number, mode: TimeFormat = 'hhmmss'): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const pad = (value: number) => String(value).padStart(2, '0');
+  if (mode === 'ddhhmmss') {
+    const days = Math.floor(seconds / 86_400);
+    const hours = Math.floor((seconds % 86_400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const rest = seconds % 60;
+    return `${pad(days)}:${pad(hours)}:${pad(minutes)}:${pad(rest)}`;
+  }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  return `${pad(hours)}:${pad(minutes)}:${pad(rest)}`;
+}
+
 export function formatAmount(value: number, fractionDigits = 0): string {
   const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat('ru-RU', {
