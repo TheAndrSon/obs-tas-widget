@@ -1,4 +1,5 @@
 import type {
+  AuctionState,
   Donation,
   DonationStats,
   QueueItem,
@@ -113,4 +114,34 @@ export const api = {
   queue: (id: string) => request<{ items: QueueItem[] }>(`/api/widgets/${id}/queue`),
   deleteQueueItem: (id: string, itemId: string) =>
     request<{ ok: boolean }>(`/api/widgets/${id}/queue/${itemId}`, { method: 'DELETE' }),
+  auction: () => request<AuctionState>('/api/auction'),
+  setAuctionActive: (active: boolean) =>
+    request<AuctionState>('/api/auction', {
+      method: 'PATCH',
+      body: JSON.stringify({ active }),
+    }),
+  createAuctionLot: (title: string, description = '') =>
+    request<AuctionState>('/api/auction/lots', {
+      method: 'POST',
+      body: JSON.stringify({ title, description }),
+    }),
+  updateAuctionLot: (
+    id: string,
+    patch: { title?: string; description?: string; status?: 'active' | 'closed' },
+  ) =>
+    request<AuctionState>(`/api/auction/lots/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteAuctionLot: (id: string) =>
+    request<AuctionState>(`/api/auction/lots/${id}`, { method: 'DELETE' }),
+  assignAuctionDonation: (lotId: string, donationId: string) =>
+    request<AuctionState>(`/api/auction/lots/${lotId}/donations`, {
+      method: 'POST',
+      body: JSON.stringify({ donationId }),
+    }),
+  removeAuctionContribution: (lotId: string, donationId: string) =>
+    request<AuctionState>(`/api/auction/lots/${lotId}/donations/${donationId}`, {
+      method: 'DELETE',
+    }),
 };

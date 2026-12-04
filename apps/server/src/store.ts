@@ -2,6 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
+  AuctionContribution,
+  AuctionLot,
+  AuctionLotStatus,
+  AuctionState,
   Donation,
   DonationFilters,
   DonationStats,
@@ -26,6 +30,11 @@ type Database = {
   integrations: unknown[];
   donations: Donation[];
   queue: QueueItem[];
+  auction: {
+    active: boolean;
+    lots: AuctionLot[];
+    contributions: AuctionContribution[];
+  };
   events: StoredEvent[];
 };
 
@@ -37,6 +46,7 @@ function defaultDb(): Database {
     integrations: [],
     donations: [],
     queue: [],
+    auction: { active: false, lots: [], contributions: [] },
     events: [],
   };
 }
@@ -88,6 +98,9 @@ export class JsonStore {
       db.widgets ??= [];
       db.donations ??= [];
       db.queue ??= [];
+      db.auction ??= { active: false, lots: [], contributions: [] };
+      db.auction.lots ??= [];
+      db.auction.contributions ??= [];
       db.events ??= [];
       db.integrations ??= [];
       db.users ??= defaultDb().users;
@@ -389,6 +402,96 @@ export class JsonStore {
     this.db.queue = this.db.queue.filter((entry) => entry.id !== id);
     this.saveSoon();
     return item;
+  }
+
+  getAuction(): AuctionState {
+    const lots = this.db.auction.lots.map((lot) => {
+      const contributions = this.db.auction.contributions.filter((item) => item.lotId === lot.id);
+      return {
+        ...lot,
+        total: Math.round(contributions.reduce((sum, item) => sum + item.amount, 0) * 100) / 100,
+        count: contributions.length,
+      };
+    });
+    return {
+      active: this.db.auction.active,
+      lots,
+      contributions: this.db.auction.contributions.map((item) => ({ ...item })),
+    };
+  }
+
+  setAuctionActive(active: boolean): void {
+    this.db.auction.active = active;
+    this.saveSoon();
+  }
+
+  createAuctionLot(input: { title: string; description?: string }): AuctionLot {
+    const lot: AuctionLot = {
+      id: randomUUID(),
+      title: input.title,
+      description: input.description ?? '',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    this.db.auction.lots.push(lot);
+    this.saveSoon();
+    return lot;
+  }
+
+  updateAuctionLot(
+    id: string,
+    patch: { title?: string; description?: string; status?: AuctionLotStatus },
+  ): AuctionLot | undefined {
+    const lot = this.db.auction.lots.find((item) => item.id === id);
+    if (!lot) return undefined;
+    if (typeof patch.title === 'string') lot.title = patch.title;
+    if (typeof patch.description === 'string') lot.description = patch.description;
+    if (patch.status === 'active' || patch.status === 'closed') lot.status = patch.status;
+    this.saveSoon();
+    return lot;
+  }
+
+  deleteAuctionLot(id: string): boolean {
+    const before = this.db.auction.lots.length;
+    this.db.auction.lots = this.db.auction.lots.filter((lot) => lot.id !== id);
+    this.db.auction.contributions = this.db.auction.contributions.filter((item) => item.lotId !== id);
+    const removed = this.db.auction.lots.length !== before;
+    if (removed) this.saveSoon();
+    return removed;
+  }
+
+  assignAuctionDonation(lotId: string, donationId: string): AuctionContribution | undefined {
+    const lot = this.db.auction.lots.find((item) => item.id === lotId);
+    const donation = this.getDonation(donationId);
+    if (!lot || lot.status !== 'active' || !donation) return undefined;
+
+    const existing = this.db.auction.contributions.find((item) => item.donationId === donationId);
+    if (existing) {
+      existing.lotId = lotId;
+      this.saveSoon();
+      return existing;
+    }
+
+    const contribution: AuctionContribution = {
+      id: randomUUID(),
+      lotId,
+      donationId,
+      amount: donation.amountBase,
+      createdAt: new Date().toISOString(),
+    };
+    this.db.auction.contributions.push(contribution);
+    this.saveSoon();
+    return contribution;
+  }
+
+  removeAuctionContribution(lotId: string, donationId: string): boolean {
+    const before = this.db.auction.contributions.length;
+    this.db.auction.contributions = this.db.auction.contributions.filter(
+      (item) => !(item.lotId === lotId && item.donationId === donationId),
+    );
+    const removed = this.db.auction.contributions.length !== before;
+    if (removed) this.saveSoon();
+    return removed;
   }
 
   addEvent(widgetId: string, type: string, payload: unknown, widgetName?: string): void {

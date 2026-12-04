@@ -287,6 +287,68 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     });
   });
 
+  app.get('/api/auction', async () => store.getAuction());
+
+  app.patch('/api/auction', async (request: FastifyRequest) => {
+    const body = (request.body ?? {}) as { active?: boolean };
+    if (typeof body.active === 'boolean') store.setAuctionActive(body.active);
+    return store.getAuction();
+  });
+
+  app.post('/api/auction/lots', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = (request.body ?? {}) as { title?: string; description?: string };
+    const title = body.title?.trim();
+    if (!title) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Укажите название лота' } });
+    }
+    store.createAuctionLot({ title, description: body.description?.trim() ?? '' });
+    return reply.code(201).send(store.getAuction());
+  });
+
+  app.patch('/api/auction/lots/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    if (typeof body.title === 'string' && !body.title.trim()) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Название лота не может быть пустым' } });
+    }
+    const lot = store.updateAuctionLot(id, {
+      title: typeof body.title === 'string' ? body.title.trim() : undefined,
+      description: typeof body.description === 'string' ? body.description : undefined,
+      status: body.status === 'active' || body.status === 'closed' ? body.status : undefined,
+    });
+    if (!lot) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Лот не найден' } });
+    return store.getAuction();
+  });
+
+  app.delete('/api/auction/lots/:id', async (request: FastifyRequest) => {
+    const { id } = request.params as { id: string };
+    store.deleteAuctionLot(id);
+    return store.getAuction();
+  });
+
+  app.post('/api/auction/lots/:id/donations', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { donationId?: string };
+    if (!body.donationId) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Укажите донат' } });
+    }
+    const contribution = store.assignAuctionDonation(id, body.donationId);
+    if (!contribution) {
+      return reply
+        .code(404)
+        .send({ ok: false, error: { code: 'NOT_FOUND', message: 'Лот закрыт, не найден или донат не найден' } });
+    }
+    await store.persist();
+    return store.getAuction();
+  });
+
+  app.delete('/api/auction/lots/:id/donations/:donationId', async (request: FastifyRequest) => {
+    const { id, donationId } = request.params as { id: string; donationId: string };
+    store.removeAuctionContribution(id, donationId);
+    await store.persist();
+    return store.getAuction();
+  });
+
   // ------------------------------------------------------------- widget public
 
   app.get('/preview/:type', async (request: FastifyRequest, reply: FastifyReply) => {

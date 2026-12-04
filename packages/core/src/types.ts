@@ -228,3 +228,32 @@ export type DonationStats = {
   count: number;
   buckets: DonationStatBucket[];
 };
+
+export type AuctionLotStatus = 'active' | 'closed';
+
+export type AuctionLot = {
+  id: string;
+  title: string;
+  description: string;
+  status: AuctionLotStatus;
+  createdAt: string;
+};
+
+export type AuctionContribution = {
+  id: string;
+  lotId: string;
+  donationId: string;
+  amount: number;
+  createdAt: string;
+};
+
+export type AuctionLotView = AuctionLot & {
+  total: number;
+  count: number;
+};
+
+export type AuctionState = {
+  active: boolean;
+  lots: AuctionLotView[];
+  contributions: AuctionContribution[];
+};

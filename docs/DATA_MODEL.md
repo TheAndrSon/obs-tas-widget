@@ -203,6 +203,13 @@ create table audit_log (
 | DELETE | `/api/integrations/:provider` | Отключить |
 | POST | `/api/integrations/:provider/test` | Проверить подключение |
 | GET | `/api/events?limit=50` | Последние события по всем виджетам |
+| GET | `/api/auction` | Лоты, связи с донатами, статус приёма |
+| PATCH | `/api/auction` | `{ active }` — пауза приёма донатов в лоты |
+| POST | `/api/auction/lots` | `{ title, description? }` → создать лот |
+| PATCH | `/api/auction/lots/:id` | `{ title?, description?, status? }` |
+| DELETE | `/api/auction/lots/:id` | Удалить лот и его связи |
+| POST | `/api/auction/lots/:id/donations` | `{ donationId }` → добавить или перенести донат |
+| DELETE | `/api/auction/lots/:id/donations/:donationId` | Убрать донат из лота |
 
 ### Параметры истории
 
@@ -463,7 +470,16 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 
 Очередь хранится отдельно от виджетов: `queue: QueueItem[]` (`rouletteWidgetId`, `text`, `createdAt`). Задания создаёт рулетка, удаляет панель.
 
-## 14. История
+## 14. Аукцион
+
+- `auction.lots`: `{ id, title, description, status: 'active' | 'closed', createdAt }`.
+- `auction.contributions`: `{ id, lotId, donationId, amount, createdAt }`.
+- `amount` — снапшот суммы доната на момент добавления в лот.
+- Один донат может быть только в одном лоте: повторное добавление переносит связь.
+- Удаление лота удаляет его `contributions`, но не трогает `donations` и историю.
+- `auction.active` — только пауза приёма; виджеты и донаты продолжают работать.
+
+## 15. История
 
 - Донаты хранят `widgetName` на момент события; удаление виджета не удаляет историю.
 - Системные события пишутся в `events` с типом `system` и сообщением.

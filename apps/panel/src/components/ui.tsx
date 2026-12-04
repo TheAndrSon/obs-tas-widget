@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -105,12 +106,17 @@ export function Card({
   children,
   className = '',
   padded = true,
+  ...rest
 }: {
   children: ReactNode;
   className?: string;
   padded?: boolean;
-}) {
-  return <section className={`card ${padded ? 'card-padded' : ''} ${className}`.trim()}>{children}</section>;
+} & HTMLAttributes<HTMLElement>) {
+  return (
+    <section {...rest} className={`card ${padded ? 'card-padded' : ''} ${className}`.trim()}>
+      {children}
+    </section>
+  );
 }
 
 export function PageHead({

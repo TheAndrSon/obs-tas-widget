@@ -2045,6 +2045,274 @@ button {
   }
 }
 
+/* ---------------------------------------------------------------- auction */
+
+.auction-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.auction-toggle-text {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.auction-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.auction-toggle-text strong {
+  display: block;
+  font-size: 15px;
+}
+
+.auction-toggle-text p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.auction-toggle-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.auction-toggle-actions .switch-row {
+  gap: 10px;
+}
+
+.auction-toggle-actions .switch-text {
+  display: none;
+}
+
+.auction-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
+  align-items: start;
+}
+
+.auction-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.auction-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.donation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: grab;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.donation-card:hover {
+  border-color: var(--outline-strong);
+}
+
+.donation-card:active {
+  cursor: grabbing;
+}
+
+.donation-card.assigned {
+  border-color: color-mix(in srgb, var(--success) 30%, var(--outline));
+  background: color-mix(in srgb, var(--success) 5%, var(--surface-2));
+}
+
+.donation-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.donation-card-top strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donation-card-top span {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.donation-message {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.donation-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.donation-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.donation-actions .select {
+  max-width: 180px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.assigned-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  height: 26px;
+  padding: 0 4px 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.assigned-chip > svg {
+  flex: 0 0 auto;
+}
+
+.assigned-chip button {
+  display: grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.assigned-chip button:hover {
+  background: color-mix(in srgb, var(--success) 20%, transparent);
+}
+
+.auction-lots {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+
+.lot-card.drop-target {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.lot-card.lot-closed {
+  opacity: 0.68;
+}
+
+.lot-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lot-head h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.lot-head p {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.lot-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.lot-total strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lot-total span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.lot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lot-hint {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--outline);
+  color: var(--text-3);
+  font-size: 11px;
+}
+
 /* ---------------------------------------------------------------- responsive */
 
 @media (max-width: 880px) {
@@ -2103,6 +2371,23 @@ button {
   .catalog-grid,
   .menu-grid {
     grid-template-columns: 1fr;
+  }
+
+  .auction-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auction-toggle {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .auction-toggle-actions {
+    justify-content: space-between;
+  }
+
+  .auction-toggle-actions .switch-text {
+    display: block;
   }
 
   .summary-timer {

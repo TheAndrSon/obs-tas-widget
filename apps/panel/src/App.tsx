@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import Catalog from './pages/Catalog';
 import Dashboard from './pages/Dashboard';
+import AuctionPage from './pages/Auction';
 import Integrations from './pages/Integrations';
 import HistoryPage from './pages/History';
 import SettingsPage from './pages/Settings';
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="widgets" element={<Catalog />} />
         <Route path="widgets/:id" element={<WidgetPage />} />
         <Route path="integrations" element={<Integrations />} />
+        <Route path="auction" element={<AuctionPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route
