@@ -10,6 +10,7 @@ import {
 import { Button, Card, ColorField, Field, NumberInput, RangeField, Select, Switch, TextArea, TextInput } from './ui';
 import { ScheduleEditor } from './ScheduleEditor';
 import { TasksEditor } from './TasksEditor';
+import { MediaPicker } from './MediaPicker';
 
 const GROUP_TITLES: Record<string, string> = {
   source: 'Источник',
@@ -49,6 +50,17 @@ const GROUP_ORDER = [
   'appearance',
   'messages',
   'sources',
+];
+
+const APPEARANCE_SECTIONS = [
+  {
+    title: 'Фон',
+    keys: ['background', 'backgroundImage', 'backgroundImageOpacity', 'gradient', 'gradientTo'],
+  },
+  { title: 'Материал', keys: ['opaque', 'glass', 'tinted', 'tint'] },
+  { title: 'Цвета', keys: ['accent', 'text'] },
+  { title: 'Форма и рамка', keys: ['radius', 'borderWidth', 'borderColor'] },
+  { title: 'Изображение награды', keys: ['imageUrl'] },
 ];
 
 export function SettingsForm({
@@ -113,6 +125,22 @@ export function SettingsForm({
     setDirty(true);
   };
 
+  const isSettingVisible = (field: SettingField): boolean => {
+    if (field.key === 'appearance.gradientTo') {
+      return Boolean(getPath(draft, 'appearance.gradient'));
+    }
+    if (field.key === 'appearance.backgroundImageOpacity') {
+      return Boolean(getPath(draft, 'appearance.backgroundImage'));
+    }
+    if (field.key === 'appearance.tint') {
+      return getPath(draft, 'appearance.tinted') !== false;
+    }
+    if (field.key === 'appearance.borderColor') {
+      return Number(getPath(draft, 'appearance.borderWidth') ?? 1) > 0;
+    }
+    return true;
+  };
+
   const renderField = (field: SettingField) => {
     const value = getPath(draft, field.key);
 
@@ -138,6 +166,15 @@ export function SettingsForm({
               value={String(value ?? field.default)}
               placeholder={field.placeholder}
               onChange={(event) => setValue(field.key, event.target.value)}
+            />
+          </Field>
+        );
+      case 'image':
+        return (
+          <Field key={field.key} label={field.label} help={field.help}>
+            <MediaPicker
+              value={String(value ?? field.default)}
+              onChange={(next) => setValue(field.key, next)}
             />
           </Field>
         );
@@ -283,12 +320,80 @@ export function SettingsForm({
       }}
     >
       <div className="settings-stack">
-        {groups.map(([group, fields]) => (
-          <Card key={group}>
-            <h2 className="card-title">{GROUP_TITLES[group] ?? group}</h2>
-            <div className="form-grid">{fields.map(renderField)}</div>
+        {groups.map(([group, fields]) => {
+          const visibleFields = fields.filter(isSettingVisible);
+          if (visibleFields.length === 0) return null;
+          return (
+          <Card key={group} className={`settings-section settings-section-${group}`}>
+            <div className="settings-section-head">
+              <div>
+                <h2 className="card-title">{GROUP_TITLES[group] ?? group}</h2>
+                {group === 'appearance' ? (
+                  <p className="muted">Настройки оформления применяются в превью сразу.</p>
+                ) : null}
+              </div>
+              <span className="settings-section-count">{visibleFields.length}</span>
+            </div>
+            {group === 'appearance' ? (
+              <div className="design-setting-sections">
+                {APPEARANCE_SECTIONS.map((section, index) => {
+                  const sectionFields = visibleFields.filter((field) =>
+                    section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                  );
+                  if (sectionFields.length === 0) return null;
+                  return (
+                    <details
+                      className="design-setting-section"
+                      key={section.title}
+                      open={index === 0}
+                    >
+                      <summary>
+                        <span>{section.title}</span>
+                        <i>{sectionFields.length}</i>
+                      </summary>
+                      <div className="form-grid">{sectionFields.map(renderField)}</div>
+                    </details>
+                  );
+                })}
+                {visibleFields.some(
+                  (field) =>
+                    !APPEARANCE_SECTIONS.some((section) =>
+                      section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                    ),
+                ) ? (
+                  <details className="design-setting-section">
+                    <summary>
+                      <span>Эффекты и дополнительные параметры</span>
+                      <i>
+                        {
+                          visibleFields.filter(
+                            (field) =>
+                              !APPEARANCE_SECTIONS.some((section) =>
+                                section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                              ),
+                          ).length
+                        }
+                      </i>
+                    </summary>
+                    <div className="form-grid">
+                      {visibleFields
+                        .filter(
+                          (field) =>
+                            !APPEARANCE_SECTIONS.some((section) =>
+                              section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                            ),
+                        )
+                        .map(renderField)}
+                    </div>
+                  </details>
+                ) : null}
+              </div>
+            ) : (
+              <div className="form-grid">{visibleFields.map(renderField)}</div>
+            )}
           </Card>
-        ))}
+          );
+        })}
       </div>
 
       <div className="form-actions">

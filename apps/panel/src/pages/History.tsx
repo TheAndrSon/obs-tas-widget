@@ -12,6 +12,7 @@ import {
   Button,
   Card,
   EmptyState,
+  NumberInput,
   PageHead,
   Select,
   StatusChip,
@@ -268,21 +269,19 @@ export default function HistoryPage() {
                 ))}
               </Select>
 
-              <TextInput
+              <NumberInput
                 className="filter-num"
-                type="number"
                 min={0}
                 placeholder="Сумма от"
-                value={min}
-                onChange={(event) => setMin(event.target.value)}
+                value={Number(min) || 0}
+                onChange={(value) => setMin(String(value))}
               />
-              <TextInput
+              <NumberInput
                 className="filter-num"
-                type="number"
                 min={0}
                 placeholder="Сумма до"
-                value={max}
-                onChange={(event) => setMax(event.target.value)}
+                value={Number(max) || 0}
+                onChange={(value) => setMax(String(value))}
               />
 
               <Select value={sort} aria-label="Сортировка" onChange={(event) => setSort(event.target.value)}>

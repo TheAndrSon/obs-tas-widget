@@ -20,7 +20,7 @@
     {
       "key": "roulette.widgetId",
       "type": "widget",
-      "label": "Рулетка",
+      "label": "Призовая рулетка",
       "default": "",
       "accepts": [
         "roulette"
@@ -95,10 +95,10 @@
     },
     {
       "key": "appearance.imageUrl",
-      "type": "text",
-      "label": "Своё изображение (URL)",
+      "type": "image",
+      "label": "Изображение награды",
       "default": "",
-      "help": "PNG/SVG, обрезается по круглой маске. Рекомендуется 256×256."
+      "help": "PNG/JPEG/WebP/GIF; изображение обрезается по круглой маске. Рекомендуется квадрат 256×256."
     },
     {
       "key": "appearance.symbolScale",
@@ -268,8 +268,8 @@
     },
     {
       "key": "appearance.backgroundImage",
-      "type": "text",
-      "label": "Фоновое изображение (URL)",
+      "type": "image",
+      "label": "Фоновое изображение",
       "default": ""
     },
     {

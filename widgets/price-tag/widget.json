@@ -44,8 +44,8 @@
     },
     {
       "key": "appearance.backgroundImage",
-      "type": "text",
-      "label": "Фоновое изображение (URL)",
+      "type": "image",
+      "label": "Фоновое изображение",
       "default": ""
     },
     {

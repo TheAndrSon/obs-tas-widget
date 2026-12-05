@@ -127,6 +127,8 @@ function buildMarks(next: State): void {
     mark.className = 'mark';
     mark.dataset.index = String(index);
     mark.style.left = `${Math.min(100, (index * next.interval * 100) / next.max)}%`;
+    mark.title = `Сегмент ${index}: ${formatAmount(index * next.interval)} ${symbol(next.currency)}`;
+    mark.setAttribute('aria-label', mark.title);
     if (next.imageUrl) {
       const img = document.createElement('img');
       img.src = next.imageUrl;

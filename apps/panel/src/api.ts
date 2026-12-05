@@ -36,6 +36,13 @@ export type Me = {
 };
 
 export type DonationsResponse = { items: Donation[]; total: number };
+export type MediaAsset = {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  size: number;
+};
 
 export type SystemEvent = {
   id: string;
@@ -113,6 +120,14 @@ export const api = {
     request<SystemEvent[]>(`/api/history/system?limit=${limit}`),
   historyStats: (params: URLSearchParams) =>
     request<DonationStats>(`/api/history/stats?${params.toString()}`),
+  media: () => request<MediaAsset[]>('/api/media'),
+  uploadMedia: (name: string, mimeType: string, dataBase64: string) =>
+    request<MediaAsset>('/api/media', {
+      method: 'POST',
+      body: JSON.stringify({ name, mimeType, dataBase64 }),
+    }),
+  deleteMedia: (id: string) =>
+    request<{ ok: boolean }>(`/api/media/${id}`, { method: 'DELETE' }),
   queue: (id: string) => request<{ items: QueueItem[] }>(`/api/widgets/${id}/queue`),
   deleteQueueItem: (id: string, itemId: string) =>
     request<{ ok: boolean }>(`/api/widgets/${id}/queue/${itemId}`, { method: 'DELETE' }),

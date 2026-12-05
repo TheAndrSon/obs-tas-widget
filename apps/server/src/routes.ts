@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -9,7 +9,7 @@ import {
   type WidgetManifest,
   type WidgetRecord,
 } from '@obs-widgets/core';
-import { BASE_URL, LOCAL_USER_ID, PUBLIC_DIR } from './config.js';
+import { BASE_URL, LOCAL_USER_ID, MEDIA_DIR, PUBLIC_DIR } from './config.js';
 import type { RealtimeHub } from './realtime.js';
 import { DonateTimerRuntime } from './runtime/donateTimer.js';
 import type { RuntimeRegistry } from './runtime/registry.js';
@@ -26,6 +26,79 @@ function numberParam(value: unknown): number | undefined {
   if (typeof value !== 'string' || value.trim() === '') return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+type MediaAsset = {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  size: number;
+};
+
+const IMAGE_TYPES = {
+  'image/png': {
+    ext: 'png',
+    matches: (data: Buffer) =>
+      data.length >= 24 &&
+      data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+      data.toString('ascii', 12, 16) === 'IHDR',
+  },
+  'image/jpeg': {
+    ext: 'jpg',
+    matches: (data: Buffer) =>
+      data.length >= 4 &&
+      data[0] === 0xff &&
+      data[1] === 0xd8 &&
+      data[2] === 0xff &&
+      data[data.length - 2] === 0xff &&
+      data[data.length - 1] === 0xd9,
+  },
+  'image/webp': {
+    ext: 'webp',
+    matches: (data: Buffer) =>
+      data.length >= 16 &&
+      data.toString('ascii', 0, 4) === 'RIFF' &&
+      data.toString('ascii', 8, 12) === 'WEBP',
+  },
+  'image/gif': {
+    ext: 'gif',
+    matches: (data: Buffer) =>
+      data.length >= 14 &&
+      ['GIF87a', 'GIF89a'].includes(data.toString('ascii', 0, 6)) &&
+      data[data.length - 1] === 0x3b,
+  },
+} as const;
+
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+const MEDIA_FILE_PATTERN = /^([a-f0-9-]{36})--([\p{L}\p{N}_-]{1,48})\.(png|jpg|webp|gif)$/iu;
+
+function mediaRecord(fileName: string, size: number): MediaAsset | null {
+  const match = MEDIA_FILE_PATTERN.exec(fileName);
+  if (!match) return null;
+  const [, id, slug, ext] = match;
+  const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+  return {
+    id: id!,
+    name: slug!.replace(/[-_]+/g, ' '),
+    url: `${BASE_URL}/media/${encodeURIComponent(fileName)}`,
+    mimeType,
+    size,
+  };
+}
+
+async function listMediaAssets(): Promise<MediaAsset[]> {
+  await mkdir(MEDIA_DIR, { recursive: true });
+  const entries = await readdir(MEDIA_DIR, { withFileTypes: true });
+  const assets = await Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && MEDIA_FILE_PATTERN.test(entry.name))
+      .map(async (entry) => {
+        const info = await stat(path.join(MEDIA_DIR, entry.name));
+        return mediaRecord(entry.name, info.size);
+      }),
+  );
+  return assets.filter((asset): asset is MediaAsset => asset !== null).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function widgetView(widget: WidgetRecord, deps: Deps) {
@@ -47,6 +120,84 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
   const { store, manifests, runtimes, hub } = deps;
 
   app.get('/api/health', async () => ({ ok: true, ts: new Date().toISOString() }));
+
+  app.get('/api/media', async () => listMediaAssets());
+
+  app.post(
+    '/api/media',
+    { bodyLimit: 12 * 1024 * 1024 },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const body = (request.body ?? {}) as { name?: string; mimeType?: string; dataBase64?: string };
+      const imageType = body.mimeType && Object.hasOwn(IMAGE_TYPES, body.mimeType)
+        ? IMAGE_TYPES[body.mimeType as keyof typeof IMAGE_TYPES]
+        : undefined;
+      if (!imageType || typeof body.dataBase64 !== 'string' || body.dataBase64.length > 11_200_000) {
+        return reply.code(400).send({
+          ok: false,
+          error: { code: 'VALIDATION', message: 'Поддерживаются PNG, JPEG, WebP и GIF до 8 МБ.' },
+        });
+      }
+
+      const encoded = body.dataBase64.replace(/^data:[^;]+;base64,/, '');
+      if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+        return reply.code(400).send({
+          ok: false,
+          error: { code: 'VALIDATION', message: 'Файл изображения имеет неверный формат.' },
+        });
+      }
+      const content = Buffer.from(encoded, 'base64');
+      if (
+        content.length === 0 ||
+        content.length > MAX_MEDIA_BYTES ||
+        !imageType.matches(content)
+      ) {
+        return reply.code(400).send({
+          ok: false,
+          error: { code: 'VALIDATION', message: 'Файл не прошёл проверку или превышает 8 МБ.' },
+        });
+      }
+
+      const rawName = typeof body.name === 'string' ? body.name : 'image';
+      const slug =
+        path
+          .basename(rawName, path.extname(rawName))
+          .normalize('NFC')
+          .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48) || 'image';
+      const id = randomUUID();
+      const fileName = `${id}--${slug}.${imageType.ext}`;
+      await mkdir(MEDIA_DIR, { recursive: true });
+      await writeFile(path.join(MEDIA_DIR, fileName), content, { flag: 'wx' });
+      return reply.code(201).send(mediaRecord(fileName, content.length));
+    },
+  );
+
+  app.delete('/api/media/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    if (!/^[a-f0-9-]{36}$/i.test(id)) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Некорректный ID изображения.' } });
+    }
+    const assets = await listMediaAssets();
+    const asset = assets.find((item) => item.id === id);
+    if (!asset) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Изображение не найдено.' } });
+    }
+    const fileName = decodeURIComponent(new URL(asset.url).pathname.split('/').pop() ?? '');
+    const references = [`/media/${fileName}`, `/media/${encodeURIComponent(fileName)}`];
+    const usedByWidget = store
+      .listWidgets(LOCAL_USER_ID)
+      .some((widget) => references.some((reference) => JSON.stringify(widget.config).includes(reference)));
+    const usedBySettings = references.some((reference) => JSON.stringify(store.getSettings()).includes(reference));
+    if (usedByWidget || usedBySettings) {
+      return reply.code(409).send({
+        ok: false,
+        error: { code: 'IN_USE', message: 'Сначала уберите изображение из настроек виджетов.' },
+      });
+    }
+    await unlink(path.join(MEDIA_DIR, fileName));
+    return { ok: true };
+  });
 
   app.get('/api/me', async () => ({
     id: LOCAL_USER_ID,

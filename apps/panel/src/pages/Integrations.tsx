@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   Field,
+  NumberInput,
   PageHead,
   PageLoader,
   Select,
@@ -212,12 +213,11 @@ export default function Integrations() {
               </Field>
 
               <Field label="Сумма" htmlFor="test-sum">
-                <TextInput
+                <NumberInput
                   id="test-sum"
-                  type="number"
                   min={1}
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
+                  value={Number(amount) || 1}
+                  onChange={(value) => setAmount(String(value))}
                 />
               </Field>
             </div>

@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import type { SpinTask } from '@obs-widgets/core';
 import { Button, IconButton, NumberInput, TextInput } from './ui';
+import { MediaPicker } from './MediaPicker';
 
 export function TasksEditor({
   value,
@@ -36,11 +37,11 @@ export function TasksEditor({
             aria-label={`Задание ${index + 1}`}
             onChange={(event) => update(index, { label: event.target.value })}
           />
-          <TextInput
+          <MediaPicker
+            compact
+            label={`Картинка задания ${index + 1}`}
             value={task.imageUrl ?? ''}
-            placeholder="Картинка (URL)"
-            aria-label={`Картинка задания ${index + 1}`}
-            onChange={(event) => update(index, { imageUrl: event.target.value })}
+            onChange={(imageUrl) => update(index, { imageUrl })}
           />
           <NumberInput
             min={1}

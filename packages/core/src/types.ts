@@ -7,6 +7,7 @@ export type SettingField =
   | (BaseSetting & { type: 'textarea'; default: string; placeholder?: string; rows?: number })
   | (BaseSetting & { type: 'number'; default: number; min?: number; max?: number; step?: number })
   | (BaseSetting & { type: 'toggle'; default: boolean })
+  | (BaseSetting & { type: 'image'; default: string })
   | (BaseSetting & { type: 'select'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'segmented'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
@@ -359,7 +360,20 @@ export type AuctionHistoryEntry = {
   lots: AuctionLotView[];
 };
 
+export type ThemePreset = 'graphite' | 'paper' | 'ocean' | 'forest' | 'custom' | 'system';
+
+export type CustomTheme = {
+  background: string;
+  surface: string;
+  accent: string;
+  text: string;
+};
+
 export type AppSettings = {
+  theme: {
+    preset: ThemePreset;
+    custom: CustomTheme;
+  };
   auction: {
     showChances: boolean;
     showContributors: boolean;

@@ -103,7 +103,7 @@
     { "key": "appearance.opaque", "type": "toggle", "label": "Плотный фон (материал)", "default": false },
     { "key": "appearance.gradient", "type": "toggle", "label": "Градиент фона", "default": false },
     { "key": "appearance.gradientTo", "type": "color", "label": "Второй цвет градиента", "default": "#2B2340" },
-    { "key": "appearance.backgroundImage", "type": "text", "label": "Фоновое изображение (URL)", "default": "" },
+    { "key": "appearance.backgroundImage", "type": "image", "label": "Фоновое изображение", "default": "" },
     { "key": "appearance.backgroundImageOpacity", "type": "range", "label": "Прозрачность изображения", "default": 0.35, "min": 0, "max": 1, "step": 0.05 },
     { "key": "appearance.borderWidth", "type": "range", "label": "Обводка", "default": 1, "min": 0, "max": 4, "step": 1 },
     { "key": "appearance.borderColor", "type": "color", "label": "Цвет обводки", "default": "#FFFFFF" },

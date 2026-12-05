@@ -41,6 +41,7 @@ import {
   CopyField,
   Field,
   IconButton,
+  NumberInput,
   PageHead,
   PageLoader,
   StatusChip,
@@ -655,7 +656,12 @@ export default function WidgetPage() {
                 </div>
               </div>
               <div className="preview-checker">
-                <div className="preview-ratio">
+              <div
+                className="preview-ratio"
+                style={{
+                  aspectRatio: `${detail.manifest.size.w} / ${detail.manifest.size.h}`,
+                }}
+              >
                   <iframe
                     key={previewKey}
                     ref={previewRef}
@@ -677,18 +683,6 @@ export default function WidgetPage() {
               onDraftChange={sendPreviewConfig}
               onSave={saveSettings}
             />
-            <Card className="placeholder-card">
-              <span className="placeholder-icon">
-                <Palette size={24} />
-              </span>
-              <div>
-                <h2>Глубокие настройки дизайна</h2>
-                <p className="muted">
-                  Стекло, плотный материал, градиент, фоновое изображение, скругление и обводка
-                  применяются в превью сразу. Свободный редактор текста и загрузка фона файлом — следующий шаг.
-                </p>
-              </div>
-            </Card>
           </div>
         </div>
       ) : null}
@@ -792,41 +786,37 @@ export default function WidgetPage() {
 
           <div className="time-grid">
             <Field label="Дни" htmlFor="time-days">
-              <TextInput
+              <NumberInput
                 id="time-days"
-                type="number"
                 min={0}
-                value={timeDays}
-                onChange={(event) => setTimeDays(event.target.value)}
+                value={Number(timeDays) || 0}
+                onChange={(value) => setTimeDays(String(value))}
               />
             </Field>
             <Field label="Часы" htmlFor="time-hours">
-              <TextInput
+              <NumberInput
                 id="time-hours"
-                type="number"
                 min={0}
-                value={timeHours}
-                onChange={(event) => setTimeHours(event.target.value)}
+                value={Number(timeHours) || 0}
+                onChange={(value) => setTimeHours(String(value))}
               />
             </Field>
             <Field label="Минуты" htmlFor="time-minutes">
-              <TextInput
+              <NumberInput
                 id="time-minutes"
-                type="number"
                 min={0}
                 max={59}
-                value={timeMinutes}
-                onChange={(event) => setTimeMinutes(event.target.value)}
+                value={Number(timeMinutes) || 0}
+                onChange={(value) => setTimeMinutes(String(value))}
               />
             </Field>
             <Field label="Секунды" htmlFor="time-seconds">
-              <TextInput
+              <NumberInput
                 id="time-seconds"
-                type="number"
                 min={0}
                 max={59}
-                value={timeSeconds}
-                onChange={(event) => setTimeSeconds(event.target.value)}
+                value={Number(timeSeconds) || 0}
+                onChange={(value) => setTimeSeconds(String(value))}
               />
             </Field>
           </div>
@@ -883,12 +873,11 @@ export default function WidgetPage() {
             />
           </Field>
           <Field label="Сумма" htmlFor="test-amount">
-            <TextInput
+            <NumberInput
               id="test-amount"
-              type="number"
               min={1}
-              value={testAmount}
-              onChange={(event) => setTestAmount(event.target.value)}
+              value={Number(testAmount) || 1}
+              onChange={(value) => setTestAmount(String(value))}
             />
           </Field>
           <Field label="Сообщение" htmlFor="test-message">

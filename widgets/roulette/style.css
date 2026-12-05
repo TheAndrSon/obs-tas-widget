@@ -92,6 +92,14 @@ body.preview-scene {
   will-change: transform;
 }
 
+.wheel path {
+  transition: filter 0.16s ease;
+}
+
+.wheel path:hover {
+  filter: brightness(1.12) drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 35%, transparent));
+}
+
 .wheel svg {
   display: block;
   width: 100%;
@@ -270,4 +278,3 @@ body.preview-scene {
 .glass.no-bg::after {
   display: none;
 }
-

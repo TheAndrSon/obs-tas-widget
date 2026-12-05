@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Monitor, Moon, Server, Sun } from 'lucide-react';
-import type { AppSettings } from '@obs-widgets/core';
+import { Check, Monitor, Paintbrush2, Server } from 'lucide-react';
+import type { AppSettings, CustomTheme, ThemePreset } from '@obs-widgets/core';
 import { api, type Me } from '../api';
-import { Button, Card, Field, PageHead, RangeField, Switch, TextInput, useToast } from '../components/ui';
+import { Button, Card, ColorField, Field, NumberInput, PageHead, RangeField, Switch, useToast } from '../components/ui';
+import { MediaPicker } from '../components/MediaPicker';
 import { useTheme } from '../theme';
+import { THEME_PRESETS } from '../theme-presets';
 
-const CHOICES = [
-  { value: 'dark', label: 'Тёмная', description: 'Чёрный бархат', icon: Moon },
-  { value: 'light', label: 'Светлая', description: 'Тёплая бумага', icon: Sun },
-  { value: 'system', label: 'Системная', description: 'Как в ОС', icon: Monitor },
-] as const;
+const CUSTOM_COLORS: Array<{ key: keyof CustomTheme; label: string }> = [
+  { key: 'background', label: 'Фон' },
+  { key: 'surface', label: 'Поверхности' },
+  { key: 'accent', label: 'Акцент' },
+  { key: 'text', label: 'Текст' },
+];
 
 export default function SettingsPage() {
-  const { choice, setChoice } = useTheme();
+  const { settings: themeSettings, setPreset, previewCustomTheme, saveCustomTheme } = useTheme();
   const toast = useToast();
   const [me, setMe] = useState<Me | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [saving, setSaving] = useState(false);
+  const [customTheme, setCustomTheme] = useState<CustomTheme>(themeSettings.custom);
+  const [themeSaving, setThemeSaving] = useState(false);
+
+  useEffect(() => setCustomTheme(themeSettings.custom), [themeSettings.custom]);
 
   useEffect(() => {
     api.me().then(setMe).catch(() => undefined);
@@ -33,7 +40,7 @@ export default function SettingsPage() {
     if (!settings) return;
     setSaving(true);
     try {
-      setSettings(await api.updateSettings(settings));
+      setSettings(await api.updateSettings({ auction: settings.auction }));
       toast('Настройки сохранены');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -42,29 +49,119 @@ export default function SettingsPage() {
     }
   };
 
+  const chooseTheme = async (preset: ThemePreset) => {
+    try {
+      await setPreset(preset);
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    }
+  };
+
+  const editCustomTheme = (patch: Partial<CustomTheme>) => {
+    setCustomTheme((current) => {
+      const next = { ...current, ...patch };
+      previewCustomTheme(next);
+      return next;
+    });
+  };
+
+  const saveCustom = async () => {
+    setThemeSaving(true);
+    try {
+      await saveCustomTheme(customTheme);
+      toast('Своя тема сохранена');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    } finally {
+      setThemeSaving(false);
+    }
+  };
+
   return (
     <>
       <PageHead title="Настройки" subtitle="Внешний вид, аукцион и сведения о стенде" />
 
-      <Card>
-        <h2 className="card-title">Тема</h2>
-        <div className="theme-grid">
-          {CHOICES.map((option) => {
-            const Icon = option.icon;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                className={`theme-card ${choice === option.value ? 'active' : ''}`}
-                onClick={() => setChoice(option.value)}
-              >
-                <Icon size={20} />
-                <strong>{option.label}</strong>
-                <span>{option.description}</span>
-              </button>
-            );
-          })}
+      <Card className="theme-settings-card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Тема панели</h2>
+            <p className="muted">Выберите готовую палитру или настройте свою. Изменения применяются сразу.</p>
+          </div>
+          <span className="chip chip-muted">Сохраняется на сервере</span>
         </div>
+        <div className="theme-grid">
+          {THEME_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`theme-card ${themeSettings.preset === preset.id ? 'active' : ''}`}
+              onClick={() => void chooseTheme(preset.id)}
+            >
+              <span className="theme-preview" aria-hidden>
+                <i style={{ background: preset.colors[0] }} />
+                <i style={{ background: preset.colors[1] }} />
+                <i style={{ background: preset.colors[2] }} />
+              </span>
+              <span className="theme-card-copy">
+                <strong>{preset.name}</strong>
+                <span>{preset.description}</span>
+              </span>
+              {themeSettings.preset === preset.id ? <Check size={17} /> : null}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`theme-card ${themeSettings.preset === 'custom' ? 'active' : ''}`}
+            onClick={() => void chooseTheme('custom')}
+          >
+            <span className="theme-preview" aria-hidden>
+              <i style={{ background: customTheme.background }} />
+              <i style={{ background: customTheme.surface }} />
+              <i style={{ background: customTheme.accent }} />
+            </span>
+            <span className="theme-card-copy">
+              <strong>Своя тема</strong>
+              <span>Настройте палитру проекта</span>
+            </span>
+            <Paintbrush2 size={17} />
+          </button>
+        </div>
+        <div className={`custom-theme-editor ${themeSettings.preset === 'custom' ? 'active' : ''}`}>
+          <div className="custom-theme-heading">
+            <div>
+              <h3>Настроить палитру</h3>
+              <p className="muted">Подберите фон, поверхности, акцент и текст.</p>
+            </div>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={themeSaving}
+              disabled={themeSettings.preset !== 'custom'}
+              onClick={() => void saveCustom()}
+            >
+              Сохранить тему
+            </Button>
+          </div>
+          <div className="custom-theme-colors">
+            {CUSTOM_COLORS.map((item) => (
+              <ColorField
+                key={item.key}
+                label={item.label}
+                value={customTheme[item.key]}
+                disabled={themeSettings.preset !== 'custom'}
+                onChange={(value) => editCustomTheme({ [item.key]: value })}
+              />
+            ))}
+          </div>
+        </div>
+        <button type="button" className={`system-theme-row ${themeSettings.preset === 'system' ? 'active' : ''}`} onClick={() => void chooseTheme('system')}>
+          <Monitor size={17} />
+          <span>
+            <strong>Следовать системе</strong>
+            <small>Переключать между «Графит» и «Бумага» по настройке ОС</small>
+          </span>
+          {themeSettings.preset === 'system' ? <Check size={16} /> : null}
+        </button>
       </Card>
 
       <Card>
@@ -108,20 +205,17 @@ export default function SettingsPage() {
               />
             </div>
             <Field label="Сумма нового лота" htmlFor="auction-default-amount" help="Подставляется в форму.">
-              <TextInput
+              <NumberInput
                 id="auction-default-amount"
-                type="number"
-                min="0"
+                min={0}
                 value={settings.auction.defaultLotAmount}
-                onChange={(event) => patchAuction({ defaultLotAmount: Number(event.target.value) || 0 })}
+                onChange={(value) => patchAuction({ defaultLotAmount: value })}
               />
             </Field>
-            <Field label="Фон аукциона (URL)" htmlFor="auction-background">
-              <TextInput
-                id="auction-background"
+            <Field label="Фон аукциона">
+              <MediaPicker
                 value={settings.auction.backgroundImage}
-                placeholder="https://…"
-                onChange={(event) => patchAuction({ backgroundImage: event.target.value })}
+                onChange={(backgroundImage) => patchAuction({ backgroundImage })}
               />
             </Field>
             <RangeField

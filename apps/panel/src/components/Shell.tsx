@@ -4,13 +4,25 @@ import { useState } from 'react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
 
-const THEME_LABEL = { dark: 'тёмная', light: 'светлая', system: 'системная' } as const;
+const THEME_LABEL = {
+  graphite: 'Графит',
+  paper: 'Бумага',
+  ocean: 'Океан',
+  forest: 'Хвоя',
+  custom: 'Своя',
+  system: 'Системная',
+} as const;
 
 export function Shell() {
-  const { choice, cycle } = useTheme();
+  const { settings: themeSettings, cycle } = useTheme();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1');
-  const ThemeIcon = choice === 'dark' ? Moon : choice === 'light' ? Sun : Monitor;
+  const ThemeIcon =
+    themeSettings.preset === 'paper'
+      ? Sun
+      : themeSettings.preset === 'system'
+        ? Monitor
+        : Moon;
   const isWidgetDetail = /^\/widgets\/[^/]+$/.test(location.pathname);
 
   const toggleSidebar = () => {
@@ -100,7 +112,7 @@ export function Shell() {
           </IconButton>
           <div className="topbar-spacer" />
           <div className="topbar-actions">
-            <IconButton label={`Тема: ${THEME_LABEL[choice]}`} onClick={cycle}>
+            <IconButton label={`Тема: ${THEME_LABEL[themeSettings.preset]}`} onClick={cycle}>
               <ThemeIcon size={18} />
             </IconButton>
             <div className="avatar" title="Локальный пользователь">

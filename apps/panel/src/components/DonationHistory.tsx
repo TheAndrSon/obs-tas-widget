@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { formatMoney, formatSeconds, type Donation } from '@obs-widgets/core';
 import { api, type DonationsResponse } from '../api';
-import { Button, EmptyState, Select, TextInput, useToast } from './ui';
+import { Button, EmptyState, NumberInput, Select, TextInput, useToast } from './ui';
 
 const WEEKDAYS = [
   { value: '1', label: 'Понедельник' },
@@ -131,23 +131,21 @@ export function DonationHistory({ widgetId, currency }: { widgetId: string; curr
           />
         </div>
 
-        <TextInput
+        <NumberInput
           className="filter-num"
-          type="number"
           min={0}
           placeholder="Сумма от"
           aria-label="Сумма от"
-          value={min}
-          onChange={(event) => setMin(event.target.value)}
+          value={Number(min) || 0}
+          onChange={(value) => setMin(String(value))}
         />
-        <TextInput
+        <NumberInput
           className="filter-num"
-          type="number"
           min={0}
           placeholder="Сумма до"
           aria-label="Сумма до"
-          value={max}
-          onChange={(event) => setMax(event.target.value)}
+          value={Number(max) || 0}
+          onChange={(value) => setMax(String(value))}
         />
 
         <Select value={period} aria-label="Период" onChange={(event) => setPeriod(event.target.value)}>

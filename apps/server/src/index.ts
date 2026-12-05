@@ -4,7 +4,7 @@ import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify from 'fastify';
-import { BASE_URL, DATA_DIR, HOST, LOCAL_USER_ID, PANEL_DIST, PORT, PUBLIC_DIR, WIDGETS_DIR } from './config.js';
+import { BASE_URL, DATA_DIR, HOST, LOCAL_USER_ID, MEDIA_DIR, PANEL_DIST, PORT, PUBLIC_DIR, WIDGETS_DIR } from './config.js';
 import { loadManifests } from './manifests.js';
 import { RealtimeHub } from './realtime.js';
 import { RuntimeRegistry } from './runtime/registry.js';
@@ -12,6 +12,7 @@ import { registerRoutes } from './routes.js';
 import { JsonStore } from './store.js';
 
 await mkdir(PUBLIC_DIR, { recursive: true });
+await mkdir(MEDIA_DIR, { recursive: true });
 
 const store = await JsonStore.open(DATA_DIR);
 const manifests = await loadManifests(WIDGETS_DIR);
@@ -35,6 +36,12 @@ await app.register(fastifyWebsocket, {
 await app.register(fastifyStatic, {
   root: PUBLIC_DIR,
   prefix: '/',
+});
+
+await app.register(fastifyStatic, {
+  root: MEDIA_DIR,
+  prefix: '/media/',
+  decorateReply: false,
 });
 
 if (existsSync(path.join(PANEL_DIST, 'index.html'))) {

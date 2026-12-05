@@ -146,6 +146,14 @@ body.preview-scene {
   font-size: calc(17px * var(--symbol-scale, 1));
   opacity: var(--mark-idle-opacity, 0.3);
   transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.mark:hover {
+  opacity: 1;
+  filter: brightness(1.18);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .mark img {
@@ -373,4 +381,3 @@ body.preview-scene {
 .glass.no-bg::after {
   display: none;
 }
-

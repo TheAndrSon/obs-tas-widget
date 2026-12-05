@@ -84,8 +84,8 @@
     },
     {
       "key": "wheel.centerImage",
-      "type": "text",
-      "label": "Изображение в центре (URL)",
+      "type": "image",
+      "label": "Изображение в центре",
       "default": "",
       "help": "Квадратное изображение, обрезается по кругу."
     },
@@ -165,8 +165,8 @@
     },
     {
       "key": "appearance.backgroundImage",
-      "type": "text",
-      "label": "Фоновое изображение (URL)",
+      "type": "image",
+      "label": "Фоновое изображение",
       "default": ""
     },
     {

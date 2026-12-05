@@ -70,6 +70,12 @@ body.preview-scene {
   width: 880px;
   padding: 34px 44px;
   border-radius: var(--panel-radius, 40px);
+  transition: box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.goal-card:hover {
+  filter: brightness(1.035);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .goal-head {
@@ -143,4 +149,3 @@ body.preview-scene {
 .glass.no-bg::after {
   display: none;
 }
-

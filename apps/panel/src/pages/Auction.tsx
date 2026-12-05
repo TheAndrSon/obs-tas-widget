@@ -29,6 +29,7 @@ import {
 } from '@obs-widgets/core';
 import { api, type WidgetDetail, type WidgetSummary } from '../api';
 import { Sheet } from '../components/Sheet';
+import { MediaPicker } from '../components/MediaPicker';
 import { useConfirm } from '../components/Confirm';
 import {
   Button,
@@ -41,7 +42,6 @@ import {
   Select,
   StatusChip,
   Switch,
-  TextInput,
   useToast,
 } from '../components/ui';
 
@@ -684,7 +684,16 @@ export default function AuctionPage() {
       {error ? <Card className="danger-card">{error}</Card> : null}
 
       {view === 'auction' ? (
-        <div className="auction-work">
+        <div
+          className={`auction-work ${settings?.auction.backgroundImage ? 'has-bg' : ''}`}
+          style={{
+            '--auction-background-image': settings?.auction.backgroundImage
+              ? `url("${settings.auction.backgroundImage.replace(/"/g, '\\"')}")`
+              : 'none',
+            '--auction-background-opacity': String(settings?.auction.backgroundOpacity ?? 0.35),
+            '--auction-background-blur': `${settings?.auction.backgroundBlur ?? 18}px`,
+          } as React.CSSProperties}
+        >
           <Card className="auction-lots-panel">
             <div className="auction-toolbar">
               <div>
@@ -1367,14 +1376,14 @@ export default function AuctionPage() {
             </button>
           ))}
         </div>
-        <Field label="Ссылка на своё изображение" htmlFor="center-url">
-          <TextInput
-            id="center-url"
-            value={centerUrl}
-            onChange={(event) => setCenterUrl(event.target.value)}
-            placeholder="https://…"
-          />
-        </Field>
+        <MediaPicker
+          label="Изображение в центре"
+          value={centerUrl}
+          onChange={(url) => {
+            setCenterUrl(url);
+            void setCenter(url);
+          }}
+        />
         <div className="sheet-actions">
           <Button type="button" variant="ghost" onClick={() => void setCenter('')}>
             Убрать

@@ -50,6 +50,7 @@ function render(state: State): void {
     const text = document.createElement('span');
     text.className = 'queue-text';
     text.textContent = item.text;
+    text.title = item.text;
     row.appendChild(indexEl);
     row.appendChild(text);
     list.appendChild(row);

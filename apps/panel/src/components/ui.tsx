@@ -341,11 +341,13 @@ export function ColorField({
   onChange,
   label,
   help,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   help?: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="field">
@@ -356,11 +358,14 @@ export function ColorField({
           type="color"
           value={value}
           aria-label={label}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
         <input
           className="input mono"
           value={value}
+          aria-label={`${label}, HEX`}
+          disabled={disabled}
           spellCheck={false}
           onChange={(event) => onChange(event.target.value)}
         />

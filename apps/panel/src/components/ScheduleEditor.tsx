@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import type { PriceRule, PriceRuleKind, PriceRuleOp } from '@obs-widgets/core';
-import { Button, IconButton, Select, TextInput } from './ui';
+import { Button, IconButton, NumberInput, Select, TextInput } from './ui';
 
 const DAYS = [
   { value: 1, label: 'Пн' },
@@ -120,12 +120,11 @@ export function ScheduleEditor({
 
             <label className="rule-cell">
               <span>Значение</span>
-              <TextInput
-                type="number"
+              <NumberInput
                 min={0}
                 step={1}
                 value={rule.value}
-                onChange={(event) => update(rule.id, { value: Number(event.target.value) })}
+                onChange={(value) => update(rule.id, { value })}
               />
             </label>
           </div>

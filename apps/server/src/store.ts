@@ -76,6 +76,15 @@ function defaultAuction(): Database['auction'] {
 
 function defaultSettings(): AppSettings {
   return {
+    theme: {
+      preset: 'graphite',
+      custom: {
+        background: '#0B0A0C',
+        surface: '#141215',
+        accent: '#A78BFA',
+        text: '#F2EDE7',
+      },
+    },
     auction: {
       showChances: true,
       showContributors: true,
@@ -193,6 +202,18 @@ export class JsonStore {
       }));
       db.settings ??= defaultSettings();
       db.settings.auction ??= defaultSettings().auction;
+      db.settings.theme ??= defaultSettings().theme;
+      db.settings.theme.custom = {
+        ...defaultSettings().theme.custom,
+        ...(db.settings.theme.custom ?? {}),
+      };
+      if (
+        !['graphite', 'paper', 'ocean', 'forest', 'custom', 'system'].includes(
+          db.settings.theme.preset,
+        )
+      ) {
+        db.settings.theme.preset = 'graphite';
+      }
       db.events ??= [];
       db.integrations ??= [];
       db.users ??= defaultDb().users;
@@ -897,9 +918,36 @@ export class JsonStore {
   }
 
   updateSettings(patch: Partial<AppSettings>): AppSettings {
+    const themePatch: Partial<AppSettings['theme']> = patch.theme ?? {};
+    const customPatch: Partial<AppSettings['theme']['custom']> = themePatch.custom ?? {};
+    const color = (value: string | undefined, fallback: string) =>
+      typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+    const customTheme = {
+      background: color(customPatch.background, this.db.settings.theme.custom.background),
+      surface: color(customPatch.surface, this.db.settings.theme.custom.surface),
+      accent: color(customPatch.accent, this.db.settings.theme.custom.accent),
+      text: color(customPatch.text, this.db.settings.theme.custom.text),
+    };
+    const requestedPreset = themePatch.preset;
+    const themePreset = [
+      'graphite',
+      'paper',
+      'ocean',
+      'forest',
+      'custom',
+      'system',
+    ].includes(requestedPreset ?? '')
+      ? requestedPreset!
+      : this.db.settings.theme.preset;
     this.db.settings = {
       ...this.db.settings,
       ...patch,
+      theme: {
+        ...this.db.settings.theme,
+        ...themePatch,
+        preset: themePreset,
+        custom: customTheme,
+      },
       auction: { ...this.db.settings.auction, ...(patch.auction ?? {}) },
     };
     this.saveSoon();

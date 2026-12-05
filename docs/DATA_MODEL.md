@@ -217,7 +217,12 @@ create table audit_log (
 | GET | `/api/auction/history` | Завершённые аукционы |
 | DELETE | `/api/auction/history/:id` | Удалить запись истории |
 | POST | `/api/auction/history/:id/restore` | Восстановить лоты в текущий аукцион |
-| GET / PATCH | `/api/settings` | Настройки аукциона (шансы, суммы, фон) |
+| GET / PATCH | `/api/settings` | Настройки панели: выбранная тема, своя палитра и конфигурация аукциона |
+| GET | `/api/media` | Локальная библиотека PNG/JPEG/WebP/GIF |
+| POST | `/api/media` | `{ name, mimeType, dataBase64 }` → сохранить локальный image asset (до 8 МБ) |
+| DELETE | `/api/media/:id` | Удалить неиспользуемое изображение; assets, назначенные виджетам, защищены |
+
+`settings.theme` хранит `preset` (`graphite`, `paper`, `ocean`, `forest`, `custom`, `system`) и четыре цвета пользовательской палитры (`background`, `surface`, `accent`, `text`). Изображения медиатеки хранятся в `data/media/`; URL `/media/...` можно использовать в дизайне нескольких виджетов.
 
 ### Параметры истории
 
