@@ -10,6 +10,9 @@ type State = {
   format: 'normal' | 'dropout';
   pending: number;
   spinning: boolean;
+  roundActive?: boolean;
+  autoSpin?: boolean;
+  auctionName?: string;
   lastWinner: string | null;
   winner: string | null;
   winnerImage: string | null;
@@ -23,6 +26,18 @@ type State = {
 };
 
 type Segment = { task: SpinTask; start: number; end: number; color: string; path: SVGPathElement };
+
+type SpinSnapshot = {
+  tasks: SpinTask[];
+  colors: string[];
+  format: 'normal' | 'dropout';
+  winnerIndex: number;
+  duration: number;
+  hold: number;
+  eliminated: string | null;
+  finalWinner: string | null;
+  targetRotation: number;
+};
 
 const isPreview = location.pathname.startsWith('/preview/');
 const query = new URLSearchParams(location.search);
@@ -58,6 +73,7 @@ let hideTimer: number | null = null;
 let labelFrame: number | null = null;
 let lastRemaining = 0;
 let highlightedId: string | null = null;
+let activeSpin: SpinSnapshot | null = null;
 
 const COLORS = ['#7c5cfc', '#2b2340', '#9a7cff', '#1d1926', '#5b3fd1', '#3a3150', '#b9a4ff', '#221d2c'];
 
@@ -77,12 +93,15 @@ function point(angle: number, radius: number): { x: number; y: number } {
 }
 
 function buildWheel(tasks: SpinTask[], colors: string[]): void {
-  const key = tasks.map((task, index) => `${task.id}:${task.label}:${task.weight}:${colors[index] ?? ''}`).join('|');
+  const key = tasks
+    .map((task, index) => `${task.id}:${task.label}:${task.displayWeight ?? task.weight}:${colors[index] ?? ''}`)
+    .join('|');
   if (key === wheelKey) return;
   wheelKey = key;
   svg.innerHTML = '';
   segments = [];
-  const total = tasks.reduce((sum, task) => sum + Math.max(0, task.weight), 0) || 1;
+  const total =
+    tasks.reduce((sum, task) => sum + Math.max(0, task.displayWeight ?? task.weight), 0) || 1;
   if (tasks.length === 0) {
     const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     circle.setAttribute('cx', '200');
@@ -90,13 +109,13 @@ function buildWheel(tasks: SpinTask[], colors: string[]): void {
     circle.setAttribute('r', '190');
     circle.setAttribute('fill', '#221d2c');
     svg.appendChild(circle);
-    topLabel.textContent = 'Нет лотов';
+    topLabel.textContent = state?.auctionName || 'Колесо удачи';
     return;
   }
   let cursor = -90;
   for (let index = 0; index < tasks.length; index += 1) {
     const task = tasks[index]!;
-    const span = (Math.max(0, task.weight) / total) * 360;
+    const span = (Math.max(0, task.displayWeight ?? task.weight) / total) * 360;
     const start = cursor;
     const end = cursor + span;
     cursor = end;
@@ -257,12 +276,29 @@ function spin(
 
   const winner = segments[winnerIndex] ?? segments[0];
   if (!winner) return;
-  const jitter = 0.12 + randomFloat() * 0.76;
-  const targetAngle = winner.start + (winner.end - winner.start) * jitter;
+  const span = winner.end - winner.start;
+  const nearEdge = randomFloat() < 0.38;
+  const jitter = nearEdge
+    ? randomFloat() < 0.5
+      ? 0.015 + randomFloat() * 0.055
+      : 0.93 + randomFloat() * 0.055
+    : 0.28 + randomFloat() * 0.44;
+  const targetAngle = winner.start + span * jitter;
   const target = -90 - targetAngle;
   const current = normalize(rotation);
   const delta = normalize(target - current);
-  rotation += 360 * 6 + delta;
+  rotation += 360 * (5 + Math.floor(randomFloat() * 4)) + delta;
+  activeSpin = {
+    tasks,
+    colors,
+    format,
+    winnerIndex,
+    duration,
+    hold,
+    eliminated,
+    finalWinner,
+    targetRotation: rotation,
+  };
   wheel.style.transitionDuration = `${duration}ms`;
   wheel.style.transform = `rotate(${rotation}deg)`;
   startLabelLoop();
@@ -283,14 +319,35 @@ function spin(
       if (!more && !alwaysVisible) stage.classList.remove('show');
       if (!more) {
         const segment = currentSector();
-        setTopLabel(segment?.task.label ?? 'Колесо удачи');
+        setTopLabel(segment?.task.label ?? state?.auctionName ?? 'Колесо удачи');
       }
     }, duration + Math.max(800, hold));
   }
 }
 
+function stopSpin(): void {
+  if (!activeSpin) return;
+  const spin = activeSpin;
+  activeSpin = null;
+  clearTimers();
+  rotation = spin.targetRotation;
+  wheel.style.transitionDuration = '0ms';
+  wheel.style.transform = `rotate(${rotation}deg)`;
+  const winner = spin.tasks[spin.winnerIndex];
+  if (spin.format === 'dropout') {
+    const winnerText = spin.finalWinner ?? spin.eliminated ?? winner?.label ?? '';
+    showResult(spin.finalWinner ? 'Победитель' : 'Выбыл', winnerText, null);
+  } else {
+    showResult('Победитель', winner?.label ?? '', winner?.imageUrl ?? null);
+  }
+  stage.classList.add('show');
+  const segment = currentSector();
+  setTopLabel(winner?.label ?? segment?.task.label ?? state?.auctionName ?? 'Колесо удачи');
+}
+
 function resetVisual(): void {
   clearTimers();
+  activeSpin = null;
   rotation = 0;
   wheel.style.transitionDuration = '0ms';
   wheel.style.transform = 'rotate(0deg)';
@@ -299,7 +356,7 @@ function resetVisual(): void {
   applyHighlight();
   if (!alwaysVisible && !isPreview) stage.classList.remove('show');
   const segment = currentSector();
-  setTopLabel(segment?.task.label ?? 'Колесо удачи');
+  setTopLabel(segment?.task.label ?? state?.auctionName ?? 'Колесо удачи');
 }
 
 function render(next: State): void {
@@ -327,7 +384,7 @@ function render(next: State): void {
   }
   if (!next.spinning && !highlightedId) {
     const segment = currentSector();
-    setTopLabel(next.winner ?? segment?.task.label ?? 'Колесо удачи');
+    setTopLabel(next.winner ?? segment?.task.label ?? next.auctionName ?? 'Колесо удачи');
   }
 }
 
@@ -348,6 +405,9 @@ const PREVIEW_STATE: State = {
   format: 'normal',
   pending: 0,
   spinning: false,
+  roundActive: false,
+  autoSpin: true,
+  auctionName: 'Аукцион',
   lastWinner: null,
   winner: null,
   winnerImage: null,
@@ -404,6 +464,8 @@ function connect(): void {
             payload.data.eliminated ?? null,
             payload.data.finalWinner ?? null,
           );
+        } else if (payload.kind === 'spin-stop') {
+          stopSpin();
         }
       }
     } catch {

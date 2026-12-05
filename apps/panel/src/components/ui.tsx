@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ButtonHTMLAttributes,
@@ -189,6 +190,66 @@ export function Field({
 
 export function TextInput({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={`input ${className}`.trim()} />;
+}
+
+export function NumberInput({
+  value,
+  onChange,
+  onCommit,
+  min,
+  max,
+  className = '',
+  ...rest
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  onCommit?: (value: number) => void;
+  min?: number;
+  max?: number;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>) {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+
+  const commit = () => {
+    const parsed = Number(draft.replace(',', '.'));
+    let next = Number.isFinite(parsed) ? parsed : (min ?? 0);
+    if (typeof min === 'number') next = Math.max(min, next);
+    if (typeof max === 'number') next = Math.min(max, next);
+    setDraft(String(next));
+    onChange(next);
+    onCommit?.(next);
+  };
+
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode="decimal"
+      className={`input ${className}`.trim()}
+      value={focused ? draft : String(value)}
+      onFocus={(event) => {
+        setFocused(true);
+        setDraft(String(value));
+        event.currentTarget.select();
+      }}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        if (raw.trim() !== '') {
+          const parsed = Number(raw.replace(',', '.'));
+          if (Number.isFinite(parsed)) onChange(parsed);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+    />
+  );
 }
 
 export function TextArea({ className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

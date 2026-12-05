@@ -8,7 +8,7 @@
     {
       "key": "roulette.widgetId",
       "type": "widget",
-      "label": "Рулетка",
+      "label": "Призовая рулетка",
       "default": "",
       "accepts": ["roulette"],
       "help": "Из какой рулетки брать выпавшие задания."

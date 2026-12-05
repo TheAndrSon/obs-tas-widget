@@ -471,8 +471,9 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `prize.symbol` / `prize.imageUrl` | prize-bar | Символ или изображение сегмента |
 | `prize.fillDuration` | prize-bar | Скорость заполнения |
 | `prize.rouletteDelay` | prize-bar | Пауза перед прокрутом |
-| `tasks` | roulette | Список `{label, weight, imageUrl?}`; только рулетка заданий |
+| `tasks` | roulette | Список `{label, weight, imageUrl?}`; только призовая рулетка |
 | `format` | auction-wheel | `normal` / `dropout` |
+| `autoSpin` | auction-wheel | Авто-прокрутка до победителя; по умолчанию `true` |
 | `wheel.palette` | roulette, auction-wheel | Палитра секторов |
 | `wheel.centerImage` | roulette, auction-wheel | Картинка в центре (для аукциона задаётся кликом) |
 | `wheel.lightsEnabled` / `lightSymbol` / `lightCount` / `lightSize` / `lightOffset` / `lightColor` | roulette, auction-wheel | Огоньки по кругу |

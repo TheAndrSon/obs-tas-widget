@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import type { SpinTask } from '@obs-widgets/core';
-import { Button, IconButton, TextInput } from './ui';
+import { Button, IconButton, NumberInput, TextInput } from './ui';
 
 export function TasksEditor({
   value,
@@ -42,13 +42,12 @@ export function TasksEditor({
             aria-label={`Картинка задания ${index + 1}`}
             onChange={(event) => update(index, { imageUrl: event.target.value })}
           />
-          <TextInput
-            type="number"
+          <NumberInput
             min={1}
             step={1}
             value={task.weight}
             aria-label={`Вес задания ${index + 1}`}
-            onChange={(event) => update(index, { weight: Number(event.target.value) })}
+            onChange={(next) => update(index, { weight: next })}
           />
           <IconButton label={`Удалить задание ${index + 1}`} onClick={() => remove(index)}>
             <Trash2 size={16} />

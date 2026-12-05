@@ -22,6 +22,7 @@ export type SpinTask = {
   id: string;
   label: string;
   weight: number;
+  displayWeight?: number;
   imageUrl?: string;
 };
 
@@ -198,6 +199,9 @@ export type RouletteState = {
   format: 'normal' | 'dropout';
   pending: number;
   spinning: boolean;
+  roundActive?: boolean;
+  autoSpin?: boolean;
+  auctionName?: string;
   lastWinner: string | null;
   winner: string | null;
   winnerId?: string | null;

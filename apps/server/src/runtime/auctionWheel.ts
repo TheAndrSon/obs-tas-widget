@@ -26,9 +26,22 @@ function pickWeighted(tasks: SpinTask[]): number {
   return tasks.length - 1;
 }
 
+type SpinContext = {
+  tasks: SpinTask[];
+  colors: string[];
+  winnerIndex: number;
+  winner: SpinTask;
+  duration: number;
+  hold: number;
+  format: 'normal' | 'dropout';
+  eliminated: string | null;
+  finalWinner: string | null;
+};
+
 export class AuctionWheelRuntime extends LinkedRuntime {
   private pending = 0;
   private spinning = false;
+  private roundActive = false;
   private lastWinner: string | null = null;
   private winner: string | null = null;
   private winnerId: string | null = null;
@@ -39,9 +52,14 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   private liveItems: SpinTask[] | null = null;
   private dropoutOrder: SpinTask[] = [];
   private flowWinner: SpinTask | null = null;
+  private currentSpin: SpinContext | null = null;
 
   private get format(): 'normal' | 'dropout' {
     return this.string('format', 'normal') === 'dropout' ? 'dropout' : 'normal';
+  }
+
+  private get autoSpin(): boolean {
+    return this.bool('autoSpin', true);
   }
 
   private auctionTasks(): SpinTask[] {
@@ -77,6 +95,23 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     return tasks.map((task, index) => lots.find((lot) => lot.id === task.id)?.color || colors[index % colors.length]!);
   }
 
+  private displayTasks(tasks: SpinTask[]): SpinTask[] {
+    if (this.format !== 'dropout') {
+      return tasks.map((task) => {
+        const copy = { ...task };
+        delete copy.displayWeight;
+        return copy;
+      });
+    }
+    const total = tasks.reduce((sum, task) => sum + Math.max(0, task.weight), 0) || 1;
+    const chances = tasks.map((task) => (Math.max(0, task.weight) / total) * 100);
+    const maxChance = Math.max(...chances, 0);
+    return tasks.map((task, index) => ({
+      ...task,
+      displayWeight: Math.max(0.1, Math.round((maxChance - chances[index]! + 1) * 100) / 100),
+    }));
+  }
+
   private prepareDropout(): void {
     if (this.liveItems && this.liveItems.length > 1) return;
     const base = this.auctionTasks();
@@ -105,15 +140,20 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   private startNext(): void {
     if (this.spinning || this.pending <= 0) return;
     const tasks = this.currentTasks();
-    if (tasks.length === 0) return;
+    if (tasks.length === 0) {
+      this.pending = 0;
+      return;
+    }
 
     let winnerIndex: number;
+    let finalWinner: string | null = null;
     if (this.format === 'dropout') {
       this.prepareDropout();
       const next = this.dropoutOrder.shift();
       if (!next || tasks.length <= 1) {
         this.pending = 0;
         this.spinning = false;
+        this.currentSpin = null;
         this.winner = this.liveItems?.[0]?.label ?? this.flowWinner?.label ?? null;
         this.winnerId = this.liveItems?.[0]?.id ?? this.flowWinner?.id ?? null;
         this.lastWinner = this.winner;
@@ -121,29 +161,42 @@ export class AuctionWheelRuntime extends LinkedRuntime {
         return;
       }
       winnerIndex = Math.max(0, tasks.findIndex((task) => task.id === next.id));
+      if (tasks.length === 2) finalWinner = this.flowWinner?.label ?? null;
     } else {
       winnerIndex = pickWeighted(tasks);
     }
 
     const winner = tasks[winnerIndex]!;
+    const display = this.displayTasks(tasks);
     const duration = Math.max(1, this.number('spin.duration', 6)) * 1000;
     const hold = Math.max(0.5, this.number('spin.resultHold', 4)) * 1000;
+    const context: SpinContext = {
+      tasks: display,
+      colors: this.colorsFor(display),
+      winnerIndex,
+      winner,
+      duration,
+      hold,
+      format: this.format,
+      eliminated: this.format === 'dropout' ? winner.label : null,
+      finalWinner,
+    };
+    this.currentSpin = context;
     this.pending -= 1;
     this.spinning = true;
     this.broadcast(true);
     this.hub.broadcast(this.widget.id, 'event', {
       kind: 'spin',
       data: {
-        tasks,
-        colors: this.colorsFor(tasks),
-        format: this.format,
+        tasks: context.tasks,
+        colors: context.colors,
+        format: context.format,
         winnerIndex,
         duration,
         hold,
         remaining: this.pending,
-        eliminated: this.format === 'dropout' ? winner.label : null,
-        finalWinner:
-          this.format === 'dropout' && tasks.length === 2 ? (this.flowWinner?.label ?? null) : null,
+        eliminated: context.eliminated,
+        finalWinner,
       },
     });
     this.spinTimer = setTimeout(() => void this.finishSpin(winner, hold), duration + hold);
@@ -151,6 +204,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   }
 
   private async finishSpin(winner: SpinTask, hold: number): Promise<void> {
+    this.currentSpin = null;
     if (this.format === 'dropout') {
       this.liveItems = (this.liveItems ?? []).filter((task) => task.id !== winner.id);
       this.eliminated = winner.label;
@@ -172,8 +226,10 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     await this.store.persist();
     this.spinning = false;
     this.broadcast(true);
-    this.nextTimer = setTimeout(() => this.startNext(), Math.max(600, hold / 2));
-    this.nextTimer.unref();
+    if (this.autoSpin && this.pending > 0 && !this.winner) {
+      this.nextTimer = setTimeout(() => this.startNext(), Math.max(600, hold / 2));
+      this.nextTimer.unref();
+    }
   }
 
   private resetFlow(): void {
@@ -183,6 +239,8 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     this.nextTimer = null;
     this.pending = 0;
     this.spinning = false;
+    this.roundActive = false;
+    this.currentSpin = null;
     this.liveItems = null;
     this.dropoutOrder = [];
     this.flowWinner = null;
@@ -195,19 +253,60 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   }
 
   enqueueSpins(count: number): void {
+    if (this.winner) return;
     if (this.format === 'dropout') {
       this.prepareDropout();
       if (!this.liveItems || this.liveItems.length <= 1) return;
-      this.pending = Math.max(this.pending, this.liveItems.length - 1);
+      this.roundActive = true;
+      this.pending = this.autoSpin
+        ? Math.max(this.pending, this.liveItems.length - 1)
+        : Math.max(this.pending, 1);
     } else {
-      this.pending += Math.max(0, Math.floor(count));
+      const amount = Math.max(0, Math.floor(count));
+      if (amount === 0) return;
+      this.roundActive = true;
+      this.pending += amount;
     }
     this.broadcast(true);
     this.startNext();
   }
 
+  private pauseSpin(): void {
+    if (!this.spinning) {
+      if (this.nextTimer) clearTimeout(this.nextTimer);
+      if (this.spinTimer) clearTimeout(this.spinTimer);
+      this.spinTimer = null;
+      this.nextTimer = null;
+      this.pending = 0;
+      this.broadcast(true);
+      return;
+    }
+    const context = this.currentSpin;
+    if (!context) return;
+    if (this.spinTimer) clearTimeout(this.spinTimer);
+    if (this.nextTimer) clearTimeout(this.nextTimer);
+    this.spinTimer = null;
+    this.nextTimer = null;
+    this.pending = 0;
+    this.hub.broadcast(this.widget.id, 'event', {
+      kind: 'spin-stop',
+      data: {
+        tasks: context.tasks,
+        colors: context.colors,
+        format: context.format,
+        winnerIndex: context.winnerIndex,
+        duration: context.duration,
+        hold: context.hold,
+        remaining: 0,
+        eliminated: context.eliminated,
+        finalWinner: context.finalWinner,
+      },
+    });
+    void this.finishSpin(context.winner, 0);
+  }
+
   publicState(): RouletteState {
-    const tasks = this.currentTasks();
+    const tasks = this.displayTasks(this.currentTasks());
     const palette = this.string('wheel.palette', 'violet');
     return {
       tasks,
@@ -216,6 +315,9 @@ export class AuctionWheelRuntime extends LinkedRuntime {
       format: this.format,
       pending: this.pending,
       spinning: this.spinning,
+      roundActive: this.roundActive,
+      autoSpin: this.autoSpin,
+      auctionName: this.store.getAuction().name,
       lastWinner: this.lastWinner,
       winner: this.winner,
       winnerId: this.winnerId,
@@ -246,6 +348,10 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   async applyAction(action: string): Promise<ActionResult> {
     if (action === 'spin' || action === 'test-spin') {
       this.enqueueSpins(1);
+      return { ok: true, state: this.publicState() };
+    }
+    if (action === 'pause') {
+      this.pauseSpin();
       return { ok: true, state: this.publicState() };
     }
     if (action === 'reset') {

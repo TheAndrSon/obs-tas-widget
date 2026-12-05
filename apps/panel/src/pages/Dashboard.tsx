@@ -19,7 +19,7 @@ const TYPE_LABEL: Record<string, string> = {
   'price-tag': 'Цена за минуту',
   'goal-bar': 'Полоска доната',
   'prize-bar': 'Призовая полоска',
-  roulette: 'Рулетка',
+  roulette: 'Призовая рулетка',
   'auction-wheel': 'Колесо удачи',
   queue: 'Очередь заданий',
 };

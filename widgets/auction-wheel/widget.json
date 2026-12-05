@@ -21,9 +21,9 @@
       "type": "range",
       "label": "Длительность прокрута, сек",
       "default": 6,
-      "min": 2,
-      "max": 15,
-      "step": 0.5
+      "min": 1,
+      "max": 60,
+      "step": 1
     },
     {
       "key": "spin.resultHold",
@@ -114,6 +114,6 @@
     { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
     { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
   ],
-  "actions": ["refresh", "spin", "reset"],
+  "actions": ["refresh", "spin", "pause", "reset"],
   "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
 }

@@ -153,7 +153,7 @@ export default function WidgetPage() {
       if (action === 'reset') toast('Таймер сброшен');
       if (action === 'reset-goal') toast('Полоска донатов сброшена');
       if (action === 'test-donation') toast('Тестовый донат отправлен');
-      if (action === 'test-spin') toast('Рулетка запущена');
+      if (action === 'test-spin') toast('Призовая рулетка запущена');
       if (action === 'refresh') toast('Оверлей перезагружен');
     } catch (reason) {
       toast((reason as Error).message, 'error');

@@ -253,11 +253,17 @@ body.embed {
 }
 
 .result strong {
-  max-width: 520px;
+  display: -webkit-box;
+  max-width: 70%;
+  max-height: 2.4em;
+  overflow: hidden;
   font-size: 40px;
   line-height: 1.15;
   color: var(--text);
   text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 @keyframes resultIn {

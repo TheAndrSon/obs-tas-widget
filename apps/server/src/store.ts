@@ -50,6 +50,8 @@ type Database = {
   events: StoredEvent[];
 };
 
+const MAX_AUCTION_TIMER = 99 * 3600 + 59 * 60 + 59;
+
 function defaultAuction(): Database['auction'] {
   return {
     active: false,
@@ -527,12 +529,34 @@ export class JsonStore {
   }
 
   private auctionTimerView(): AuctionState['timer'] {
+    this.clampAuctionTimer();
     const timer = this.db.auction.timer;
     if (timer.running && timer.endsAt) {
       const remaining = Math.max(0, (Date.parse(timer.endsAt) - Date.now()) / 1000);
-      return { ...timer, remaining: Math.round(remaining * 10) / 10, running: remaining > 0 };
+      return { ...timer, remaining: Math.round(Math.min(MAX_AUCTION_TIMER, remaining) * 10) / 10, running: remaining > 0 };
     }
-    return { ...timer, remaining: Math.max(0, timer.remaining), running: false };
+    return { ...timer, remaining: Math.max(0, Math.min(MAX_AUCTION_TIMER, timer.remaining)), running: false };
+  }
+
+  private clampAuctionTimer(): void {
+    const timer = this.db.auction.timer;
+    let changed = false;
+    if (timer.duration > MAX_AUCTION_TIMER) {
+      timer.duration = MAX_AUCTION_TIMER;
+      changed = true;
+    }
+    if (timer.remaining > MAX_AUCTION_TIMER) {
+      timer.remaining = MAX_AUCTION_TIMER;
+      changed = true;
+    }
+    if (timer.endsAt && Date.parse(timer.endsAt) - Date.now() > MAX_AUCTION_TIMER * 1000) {
+      timer.endsAt = new Date(Date.now() + MAX_AUCTION_TIMER * 1000).toISOString();
+      changed = true;
+    }
+    if (changed) {
+      this.db.auction.updatedAt = new Date().toISOString();
+      this.saveSoon();
+    }
   }
 
   getAuction(): AuctionState {
@@ -577,13 +601,16 @@ export class JsonStore {
       timer.extendSeconds = Math.max(0, Math.round(payload.extendSeconds));
     }
     if (action === 'set') {
-      const seconds = Math.max(0, Math.round(Number(payload.duration ?? payload.seconds ?? timer.duration)));
+      const seconds = Math.min(
+        MAX_AUCTION_TIMER,
+        Math.max(0, Math.round(Number(payload.duration ?? payload.seconds ?? timer.duration))),
+      );
       timer.duration = seconds;
       timer.remaining = seconds;
       timer.running = false;
       timer.endsAt = null;
     } else if (action === 'start') {
-      const seconds = current.remaining > 0 ? current.remaining : timer.duration;
+      const seconds = Math.min(MAX_AUCTION_TIMER, current.remaining > 0 ? current.remaining : timer.duration);
       timer.remaining = seconds;
       timer.endsAt = new Date(Date.now() + seconds * 1000).toISOString();
       timer.running = seconds > 0;
@@ -599,7 +626,7 @@ export class JsonStore {
     } else if (action === 'add') {
       const seconds = Number(payload.seconds);
       if (Number.isFinite(seconds)) {
-        const next = Math.max(0, current.remaining + seconds);
+        const next = Math.max(0, Math.min(MAX_AUCTION_TIMER, current.remaining + seconds));
         timer.remaining = next;
         if (timer.running) timer.endsAt = new Date(Date.now() + next * 1000).toISOString();
       }

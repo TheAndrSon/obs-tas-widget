@@ -2278,6 +2278,24 @@ input[type='number'] {
   gap: 8px;
 }
 
+.lot-list.compact {
+  gap: 4px;
+}
+
+.lot-list.compact .lot-row {
+  padding: 6px 10px;
+}
+
+.lot-list.compact .lot-sub {
+  display: none;
+}
+
+.lot-list.compact .lot-star,
+.lot-list.compact .lot-action-btn {
+  width: 26px;
+  height: 26px;
+}
+
 .lot-row {
   display: grid;
   grid-template-columns: 24px 26px minmax(0, 1fr) 112px 64px 60px;
@@ -2465,6 +2483,14 @@ input[type='number'] {
   gap: 6px;
 }
 
+.auction-feed-tabs {
+  width: 100%;
+}
+
+.auction-feed-tabs button {
+  flex: 1;
+}
+
 .auction-feed-filters .select {
   height: 32px;
   font-size: 12px;
@@ -2595,6 +2621,76 @@ input[type='number'] {
   background: color-mix(in srgb, var(--success) 20%, transparent);
 }
 
+.lot-donations-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.lot-donations-summary strong {
+  color: var(--text);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lot-donations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.lot-donation-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.lot-donation-main {
+  min-width: 0;
+}
+
+.lot-donation-main strong {
+  font-size: 13px;
+}
+
+.lot-donation-main p {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.lot-donation-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+.lot-donation-meta strong {
+  color: var(--primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lot-donation-meta span {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
 .auction-lots {
   display: flex;
   flex-direction: column;
@@ -2719,6 +2815,105 @@ input[type='number'] {
   font-size: 20px;
 }
 
+.auction-head {
+  align-items: center;
+  gap: 16px;
+}
+
+.auction-head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  min-width: 0;
+}
+
+.auction-head-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.auction-title-button,
+.auction-title-input {
+  max-width: 320px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-align: left;
+  outline: none;
+}
+
+.auction-title-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: text;
+}
+
+.auction-title-button svg {
+  opacity: 0;
+  color: var(--text-3);
+  transition: opacity 0.15s;
+}
+
+.auction-title-button:hover svg {
+  opacity: 1;
+}
+
+.auction-title-input {
+  width: min(320px, 50vw);
+  padding: 2px 6px;
+  border-color: var(--outline-strong);
+  background: var(--surface-2);
+}
+
+.auction-head-stats {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.auction-head-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.auction-head-stats span {
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auction-head-stats strong {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.auction-head-donations .switch-text {
+  display: none;
+}
+
+.auction-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .auction-mini-stats {
   display: grid;
   grid-template-columns: 1.55fr 1fr 1fr;
@@ -2754,11 +2949,13 @@ input[type='number'] {
 .auction-timer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid var(--outline);
   border-radius: var(--radius-md);
   background: var(--surface-2);
+  text-align: center;
 }
 
 .auction-timer-head {
@@ -2807,13 +3004,70 @@ input[type='number'] {
   animation: timerBlink 1s steps(2, start) infinite;
 }
 
-.auction-finished {
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+.auction-timer-clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+}
+
+.auction-clock-part {
+  width: 1.55em;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 52px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  text-align: center;
+  outline: none;
+}
+
+.auction-clock-part:hover,
+.auction-clock-part:focus {
+  border-color: var(--outline-strong);
+  background: var(--surface);
+}
+
+.auction-clock-sep {
+  color: var(--text-2);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.auction-timer.low .auction-clock-part {
   color: var(--danger);
-  font-size: 12px;
-  font-weight: 700;
+  animation: timerGlow 1.7s ease-in-out infinite;
+}
+
+@keyframes timerGlow {
+  0%,
+  100% {
+    color: var(--danger);
+    text-shadow: 0 0 0 color-mix(in srgb, var(--danger) 0%, transparent);
+  }
+  50% {
+    color: color-mix(in srgb, var(--danger) 70%, #fff);
+    text-shadow:
+      0 0 18px color-mix(in srgb, var(--danger) 70%, transparent),
+      0 0 36px color-mix(in srgb, var(--danger) 35%, transparent);
+  }
+}
+
+.auction-finished {
+  width: 100%;
+  padding: 24px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  color: var(--danger);
+  font-size: 18px;
+  font-weight: 800;
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2832,6 +3086,71 @@ input[type='number'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.auction-timer-main-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.auction-timer-main-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.auction-timer-step-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.auction-timer-step-actions .btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.auction-timer-extra-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.auction-timer-extra-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.auction-timer-extra-toggle svg {
+  transition: transform 0.15s;
+}
+
+.auction-timer-extra-toggle svg.open {
+  transform: rotate(180deg);
+}
+
+.auction-summary-actions {
+  justify-content: center;
+  width: 100%;
+}
+
+.auction-timer-settings {
+  justify-content: center;
+  width: 100%;
+  flex-wrap: nowrap;
 }
 
 .auction-timer-settings label {
@@ -2919,12 +3238,65 @@ input[type='number'] {
   flex: 1;
 }
 
+.auction-wheel-format button:disabled,
+.auction-auto-toggle button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.auction-wheel-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auction-auto-toggle {
+  flex: none;
+}
+
+.auction-auto-toggle button {
+  padding: 0 18px;
+}
+
+.auction-spin-seconds {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.auction-spin-seconds input {
+  width: 58px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+}
+
+.auction-spin-seconds input:focus {
+  border-color: var(--outline-strong);
+  background: var(--surface);
+}
+
+.auction-spin-seconds input:disabled {
+  opacity: 0.45;
+}
+
 .auction-wheel-stage iframe {
   display: block;
   width: 100%;
   max-width: 720px;
   aspect-ratio: 1;
   border: 0;
+  border-radius: 50%;
   background: transparent;
 }
 

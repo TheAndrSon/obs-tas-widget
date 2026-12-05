@@ -7,7 +7,7 @@ import {
   type SpinTask,
   type WidgetManifest,
 } from '@obs-widgets/core';
-import { Button, Card, ColorField, Field, RangeField, Select, Switch, TextArea, TextInput } from './ui';
+import { Button, Card, ColorField, Field, NumberInput, RangeField, Select, Switch, TextArea, TextInput } from './ui';
 import { ScheduleEditor } from './ScheduleEditor';
 import { TasksEditor } from './TasksEditor';
 
@@ -21,7 +21,7 @@ const GROUP_TITLES: Record<string, string> = {
   prize: 'Призовая полоска',
   mode: 'Режим колеса',
   format: 'Формат прокрутки',
-  roulette: 'Рулетка',
+  roulette: 'Призовая рулетка',
   wheel: 'Оформление колеса',
   spin: 'Прокрут',
   tasks: 'Задания',
@@ -120,14 +120,13 @@ export function SettingsForm({
       case 'number':
         return (
           <Field key={field.key} label={field.label} help={field.help} htmlFor={field.key}>
-            <TextInput
+            <NumberInput
               id={field.key}
-              type="number"
               min={field.min}
               max={field.max}
               step={field.step}
               value={Number(value ?? field.default)}
-              onChange={(event) => setValue(field.key, Number(event.target.value))}
+              onChange={(next) => setValue(field.key, next)}
             />
           </Field>
         );

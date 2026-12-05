@@ -124,23 +124,40 @@ function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance)
     }
     segments.push({ task, start, end, color: fill });
 
-    if (span > 12) {
-      const percent = Math.round((Math.max(0, task.weight) / total) * 100);
-      const labelPoint = point(mid, 118);
-      let labelRotation = mid;
-      if (mid > 90 && mid < 270) labelRotation += 180;
-      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      text.setAttribute('x', String(labelPoint.x));
-      text.setAttribute('y', String(labelPoint.y));
-      text.setAttribute('fill', appearance.text || '#F2EDE7');
-      text.setAttribute('font-size', count > 10 ? '9' : count > 6 ? '11' : '13');
-      text.setAttribute('font-weight', '600');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'middle');
-      text.setAttribute('transform', `rotate(${labelRotation}, ${labelPoint.x}, ${labelPoint.y})`);
-      const short = task.label.length > 18 ? `${task.label.slice(0, 17)}…` : task.label;
-      text.textContent = `${short} · ${percent}%`;
-      svg.appendChild(text);
+    if (span > 0.001) {
+      const fontSize = count > 10 ? 9 : count > 6 ? 11 : 13;
+      const arcSpace = (span * Math.PI * 118) / 180;
+      const maxWidth = 132;
+      const charWidth = fontSize * 0.56;
+      const maxChars = Math.floor(maxWidth / charWidth);
+      const percentText = ` · ${Math.round((Math.max(0, task.weight) / total) * 100)}%`;
+      let textValue = '';
+      if (arcSpace >= fontSize * 1.5 && maxChars >= 4) {
+        if (task.label.length + percentText.length <= maxChars) {
+          textValue = `${task.label}${percentText}`;
+        } else if (maxChars - percentText.length >= 5) {
+          const labelChars = maxChars - percentText.length;
+          textValue = `${task.label.slice(0, labelChars - 1).trimEnd()}…${percentText}`;
+        } else {
+          textValue = `${task.label.slice(0, maxChars - 1).trimEnd()}…`;
+        }
+      }
+      if (textValue) {
+        const labelPoint = point(mid, 118);
+        let labelRotation = mid;
+        if (mid > 90 && mid < 270) labelRotation += 180;
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', String(labelPoint.x));
+        text.setAttribute('y', String(labelPoint.y));
+        text.setAttribute('fill', appearance.text || '#F2EDE7');
+        text.setAttribute('font-size', String(fontSize));
+        text.setAttribute('font-weight', '600');
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'middle');
+        text.setAttribute('transform', `rotate(${labelRotation}, ${labelPoint.x}, ${labelPoint.y})`);
+        text.textContent = textValue;
+        svg.appendChild(text);
+      }
     }
   }
 }
