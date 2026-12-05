@@ -3,7 +3,7 @@
   "name": "Очередь заданий",
   "description": "Список заданий, выпавших из рулетки. Удаляется из меню виджета, ширина подстраивается под источник.",
   "version": 1,
-  "size": { "w": 600, "h": 400 },
+  "size": { "w": 600, "h": 266 },
   "settings": [
     {
       "key": "roulette.widgetId",
@@ -12,6 +12,17 @@
       "default": "",
       "accepts": ["roulette"],
       "help": "Из какой рулетки брать выпавшие задания."
+    },
+    {
+      "key": "queue.size",
+      "type": "segmented",
+      "label": "Размер виджета",
+      "default": "standard",
+      "options": [
+        { "value": "standard", "label": "Стандартный" },
+        { "value": "narrow", "label": "Узкий" }
+      ],
+      "help": "Узкий занимает половину ширины источника. Высота виджета — 266 px; для OBS удобно ставить источник 600×266."
     },
       { "key": "appearance.opaque", "type": "toggle", "label": "Плотный фон (материал)", "default": false },
       { "key": "appearance.gradient", "type": "toggle", "label": "Градиент фона", "default": false },

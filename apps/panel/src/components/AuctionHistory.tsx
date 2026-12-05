@@ -123,6 +123,7 @@ export function AuctionHistory() {
             <button type="button" className="history-auction-main" onClick={() => setSelected(item.id)}>
               <div>
                 <div className="history-auction-title">
+                  <span className="auction-number">#{item.number}</span>
                   <strong>{item.name}</strong>
                   <StatusChip tone={item.method === 'wheel' ? 'ok' : 'muted'}>
                     {item.method === 'wheel' ? 'колесо' : 'лидер'}

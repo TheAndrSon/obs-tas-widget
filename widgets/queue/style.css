@@ -57,6 +57,15 @@ body.preview-scene {
   display: flex;
 }
 
+.layout-narrow .queue {
+  justify-content: center;
+}
+
+.layout-narrow .queue-card {
+  width: 50%;
+  max-width: 320px;
+}
+
 .queue-card {
   width: 100%;
   height: 100%;

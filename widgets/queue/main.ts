@@ -2,6 +2,14 @@ import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance
 
 type Appearance = PanelAppearance;
 
+type State = {
+  items: Array<{ id: string; text: string }>;
+  title: string;
+  size: 'standard' | 'narrow';
+  panelBackground: boolean;
+  appearance: Appearance;
+};
+
 const isPreview = location.pathname.startsWith('/preview/');
 const sceneBackdrop = isPreview || new URLSearchParams(location.search).get('scene') === '1';
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
@@ -19,6 +27,7 @@ function applyAppearance(appearance: Appearance): void {
 
 function render(state: State): void {
   applyAppearance(state.appearance);
+  document.body.classList.toggle('layout-narrow', state.size === 'narrow');
   card.classList.toggle('no-bg', !state.panelBackground);
   title.textContent = state.title || 'Очередь';
   count.textContent = String(state.items.length);
@@ -54,6 +63,7 @@ const PREVIEW_STATE: State = {
     { id: '3', rouletteWidgetId: 'demo', text: 'Сменить сцену на 5 минут', createdAt: '' },
   ],
   title: 'Очередь',
+  size: 'standard',
   panelBackground: true,
   appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55, tint: '#17121F', tinted: true },
 };
@@ -95,13 +105,14 @@ if (isPreview) {
 window.addEventListener('message', (event) => {
   const data = event.data as {
     type?: string;
-    config?: { queue?: { title?: string }; appearance?: Appearance & { background?: boolean } };
+    config?: { queue?: { title?: string; size?: 'standard' | 'narrow' }; appearance?: Appearance & { background?: boolean } };
   };
   if (data?.type !== 'preview-config' || !data.config) return;
   const base = PREVIEW_STATE;
   render({
     ...base,
     title: data.config.queue?.title ?? base.title,
+    size: data.config.queue?.size === 'narrow' ? 'narrow' : 'standard',
     panelBackground: data.config.appearance?.background !== false,
     appearance: data.config.appearance ?? base.appearance,
   });

@@ -886,6 +886,23 @@ button {
   box-shadow: var(--shadow-1);
 }
 
+.segmented-accent button.on {
+  background: var(--primary);
+  color: var(--primary-contrast, #17121f);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* ---------------------------------------------------------------- integrations */
 
 .integration-grid {
@@ -2263,7 +2280,7 @@ button {
 
 .lot-row {
   display: grid;
-  grid-template-columns: 24px 26px minmax(0, 1fr) 80px 54px 60px;
+  grid-template-columns: 24px 26px minmax(0, 1fr) 112px 64px 60px;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
@@ -2351,53 +2368,52 @@ button {
 
 .lot-money {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
-.lot-money input {
-  width: 100%;
-  padding: 2px 6px;
+.lot-sum-input {
+  width: 98px;
+  padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--text-3);
+  color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   text-align: right;
   outline: none;
 }
 
-.lot-money input:hover,
-.lot-money input:focus {
+.lot-sum-input:hover,
+.lot-sum-input:focus {
   border-color: var(--outline-strong);
   background: var(--surface);
-  color: var(--text);
 }
 
-.lot-money strong {
+.lot-currency {
+  color: var(--text-2);
   font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  font-weight: 700;
 }
 
 .lot-chance {
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  justify-content: flex-end;
 }
 
 .lot-chance strong {
   color: var(--primary);
-  font-size: 14px;
+  font-size: 18px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-}
-
-.lot-chance span {
-  color: var(--text-3);
-  font-size: 10px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .lot-row-actions {
@@ -2434,6 +2450,24 @@ button {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+
+.auction-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auction-feed-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.auction-feed-filters .select {
+  height: 32px;
+  font-size: 12px;
 }
 
 .auction-feed-list {
@@ -2510,6 +2544,7 @@ button {
 
 .donation-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 2px;
@@ -2641,7 +2676,7 @@ button {
 
 .auction-work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
   gap: 20px;
   align-items: start;
 }
@@ -2662,18 +2697,31 @@ button {
 .auction-summary-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.auction-number {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .auction-summary-head .auction-name {
   margin: 0;
+  min-width: 0;
+  flex: 1;
   font-size: 20px;
 }
 
 .auction-mini-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.55fr 1fr 1fr;
   gap: 8px;
 }
 
@@ -2681,7 +2729,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 7px 9px;
+  min-width: 0;
+  padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -2694,8 +2743,11 @@ button {
 }
 
 .auction-mini-stats strong {
-  font-size: 14px;
+  overflow: hidden;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -2711,9 +2763,8 @@ button {
 
 .auction-timer-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .auction-timer-head span {
@@ -2724,14 +2775,54 @@ button {
   text-transform: uppercase;
 }
 
-.auction-timer-head strong {
-  font-size: 34px;
-  line-height: 1;
+.auction-timer-input {
+  width: 100%;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 40px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  outline: none;
 }
 
-.auction-timer-head strong.running {
+.auction-timer-input:hover,
+.auction-timer-input:focus {
+  border-color: var(--outline-strong);
+  background: var(--surface);
+}
+
+.auction-timer-input.running {
   color: var(--primary);
+}
+
+.auction-timer.low .auction-timer-input,
+.auction-timer-input.low {
+  color: var(--danger);
+  animation: timerBlink 1s steps(2, start) infinite;
+}
+
+.auction-finished {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+@keyframes timerBlink {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .auction-timer-actions,
@@ -2798,72 +2889,71 @@ button {
   color: var(--danger);
 }
 
-.lot-money span {
-  color: var(--text-3);
-  font-size: 9px;
-  text-transform: uppercase;
-}
-
 /* ---------------------------------------------------------------- auction wheel */
 
 .auction-wheel-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
   gap: 20px;
   align-items: start;
 }
 
 .auction-wheel-stage {
-  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 
-.auction-wheel-top {
+.auction-wheel-controls {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--outline);
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .auction-wheel-format {
-  min-width: 150px;
+  display: flex;
+  width: 100%;
 }
 
-.auction-wheel-format .select {
-  height: 32px;
-  font-size: 12px;
+.auction-wheel-format button {
+  flex: 1;
 }
 
 .auction-wheel-stage iframe {
   display: block;
   width: 100%;
+  max-width: 720px;
   aspect-ratio: 1;
   border: 0;
-  background:
-    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 45%),
-    var(--surface-2);
+  background: transparent;
 }
 
 .wheel-loading {
   display: grid;
   place-items: center;
+  width: 100%;
   min-height: 480px;
   color: var(--text-3);
 }
 
 .auction-wheel-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 8px;
-  padding: 14px 18px;
-  border-top: 1px solid var(--outline);
+  gap: 6px;
+}
+
+.auction-wheel-actions .btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.auction-wheel-actions .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auction-wheel-side {
@@ -3092,15 +3182,17 @@ button {
 
 .participant-amount {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .participant-chance {
   color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   text-align: right;
 }
 
@@ -3319,7 +3411,7 @@ button {
 
 /* ---------------------------------------------------------------- responsive */
 
-@media (max-width: 1180px) {
+@media (max-width: 980px) {
   .auction-work,
   .auction-wheel-layout,
   .design-layout {

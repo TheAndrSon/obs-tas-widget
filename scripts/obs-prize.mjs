@@ -72,7 +72,7 @@ async function run() {
 
   await ensureSource('Prize Bar', prizeUrl, 960, 220, 480, 820);
   await ensureSource('Roulette', rouletteUrl, 800, 800, 560, 80);
-  await ensureSource('Prize Queue', queueUrl, 600, 400, 80, 100);
+  await ensureSource('Prize Queue', queueUrl, 600, 266, 80, 100);
 
   await request('SetCurrentProgramScene', { sceneName });
   await sleep(7000);
@@ -93,7 +93,7 @@ async function run() {
     imageFormat: 'png',
     imageFilePath: shots.Queue,
     width: 600,
-    height: 400,
+    height: 266,
   });
 
   console.log(JSON.stringify({ ok: true, sceneName, shots }, null, 2));

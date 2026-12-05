@@ -479,6 +479,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `spin.duration` | roulette, auction-wheel | Длительность прокрута |
 | `spin.resultHold` | roulette, auction-wheel | Показ результата |
 | `queue.title` | queue | Заголовок списка |
+| `queue.size` | queue | `standard` / `narrow`; узкий занимает половину ширины источника |
 | `messages.caption` | donate-timer | Текст над таймером |
 | `donations.enabled` | timer, goal-bar, prize-bar | Остановить приём/заморозить прогресс |
 
@@ -494,8 +495,10 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 - Один донат может быть только в одном лоте: повторное добавление переносит связь.
 - Удаление лота удаляет его `contributions`, но не трогает `donations` и историю.
 - `auction.active` — только пауза приёма; виджеты и донаты продолжают работать.
-- `auction.timer` — `{ duration, remaining, running, endsAt, autoExtend, extendSeconds }`.
-- `auctionHistory` хранит снапшот лотов, победителя, сумму, участников и метод (`direct`/`wheel`).
+- `auction.number` — порядковый номер аукциона; растёт при создании нового.
+- `auction.donationIds` — донаты, поступившие при включённом приёме; только они доступны в колонке аукциона.
+- `auction.timer` — `{ duration, remaining, running, endsAt, autoExtend, extendSeconds }`; при нуле приём выключается, старт снова включает его.
+- `auctionHistory` хранит снапшот лотов, победителя, сумму, участников, номер и метод (`direct`/`wheel`).
 
 ## 15. История
 

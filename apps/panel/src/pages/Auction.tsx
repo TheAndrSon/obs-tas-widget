@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Gavel,
   ImagePlus,
+  Minus,
   Pause,
   Pencil,
   Play,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  formatAmount,
   formatMoney,
   type AppSettings,
   type AuctionLotView,
@@ -47,9 +49,24 @@ function formatClock(seconds: number): string {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const rest = total % 60;
-  const mm = String(minutes).padStart(2, '0');
-  const ss = String(rest).padStart(2, '0');
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
+function parseAmount(value: string): number {
+  const parsed = Number(value.replace(/\s/g, '').replace(/[₽₽]/g, '').replace(',', '.'));
+  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * 100) / 100) : 0;
+}
+
+function parseClock(value: string): number {
+  const trimmed = value.trim().replace(',', '.');
+  if (!trimmed) return 0;
+  if (trimmed.includes(':')) {
+    const parts = trimmed.split(':').map((part) => Number(part) || 0);
+    if (parts.length === 3) return Math.max(0, Math.round(parts[0]! * 3600 + parts[1]! * 60 + parts[2]!));
+    if (parts.length === 2) return Math.max(0, Math.round(parts[0]! * 60 + parts[1]!));
+  }
+  const seconds = Number(trimmed);
+  return Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
 }
 
 function svgCenter(text: string, from: string, to: string): string {
@@ -75,14 +92,20 @@ export default function AuctionPage() {
   const [view, setView] = useState<'auction' | 'wheel'>(
     searchParams.get('view') === 'wheel' ? 'wheel' : 'auction',
   );
-  const [filter, setFilter] = useState<'free' | 'all'>('free');
+  const [filter, setFilter] = useState<'free' | 'added' | 'all'>('free');
+  const [feedSort, setFeedSort] = useState<'amount_desc' | 'amount_asc' | 'date_desc' | 'date_asc'>(
+    'date_desc',
+  );
   const [nameDraft, setNameDraft] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState('10');
   const [extendSeconds, setExtendSeconds] = useState('60');
+  const [timerEditing, setTimerEditing] = useState(false);
+  const [timerDraft, setTimerDraft] = useState('00:10:00');
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [focusLotId, setFocusLotId] = useState<string | null>(null);
+  const repeatTimer = useRef<{ delay: number | null; interval: number | null } | null>(null);
+  const timerFocusDraft = useRef('');
 
   const [wheel, setWheel] = useState<WidgetSummary | null>(null);
   const [wheelDetail, setWheelDetail] = useState<WidgetDetail | null>(null);
@@ -156,9 +179,8 @@ export default function AuctionPage() {
 
   useEffect(() => {
     if (!auction) return;
-    setDurationMinutes(String(Math.max(1, Math.round(auction.timer.duration / 60))));
     setExtendSeconds(String(auction.timer.extendSeconds));
-  }, [auction?.timer.duration, auction?.timer.extendSeconds]);
+  }, [auction?.timer.extendSeconds]);
 
   useEffect(() => {
     if (view !== 'wheel') return;
@@ -180,6 +202,8 @@ export default function AuctionPage() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  const acceptedDonationIds = useMemo(() => new Set(auction?.donationIds ?? []), [auction]);
+
   const assignedByDonation = useMemo(() => {
     const map = new Map<string, string>();
     for (const contribution of auction?.contributions ?? []) {
@@ -194,13 +218,28 @@ export default function AuctionPage() {
     return map;
   }, [auction]);
 
-  const visibleDonations = donations.filter((donation) => {
-    if (filter === 'all') return true;
-    return !assignedByDonation.has(donation.id);
-  });
+  const auctionDonations = useMemo(
+    () => donations.filter((donation) => acceptedDonationIds.has(donation.id)),
+    [donations, acceptedDonationIds],
+  );
+
+  const visibleDonations = useMemo(() => {
+    const list = auctionDonations.filter((donation) => {
+      const assigned = assignedByDonation.has(donation.id);
+      if (filter === 'free') return !assigned;
+      if (filter === 'added') return assigned;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (feedSort === 'amount_desc') return b.amountBase - a.amountBase;
+      if (feedSort === 'amount_asc') return a.amountBase - b.amountBase;
+      const left = Date.parse(a.occurredAt);
+      const right = Date.parse(b.occurredAt);
+      return feedSort === 'date_asc' ? left - right : right - left;
+    });
+  }, [auctionDonations, assignedByDonation, filter, feedSort]);
 
   const lots = auction?.lots ?? [];
-  const topChance = Math.max(0, ...lots.map((lot) => lot.chance));
   const participants = new Set(lots.flatMap((lot) => lot.contributors.map((item) => item.name))).size;
   const hideAmounts = settings?.auction.hideAmounts ?? false;
   const showChances = settings?.auction.showChances ?? true;
@@ -212,6 +251,59 @@ export default function AuctionPage() {
       ? Math.max(0, (Date.parse(timer.endsAt) - now) / 1000)
       : (timer?.remaining ?? 0);
   const timerRunning = Boolean(timer?.running && remaining > 0);
+  const timerLow = remaining > 0 && remaining <= 120;
+  const timerFinished = Boolean(timer) && !timerRunning && remaining <= 0;
+  const previousTimerRunning = useRef(false);
+
+  useEffect(() => {
+    if (!timerEditing) setTimerDraft(formatClock(remaining));
+  }, [remaining, timerEditing]);
+
+  useEffect(() => {
+    if (timerRunning) {
+      previousTimerRunning.current = true;
+      return;
+    }
+    if (previousTimerRunning.current && timerFinished) {
+      previousTimerRunning.current = false;
+      toast('Аукцион завершён');
+    }
+  }, [timerRunning, timerFinished]);
+
+  useEffect(() => () => {
+    if (!repeatTimer.current) return;
+    if (repeatTimer.current.delay) window.clearTimeout(repeatTimer.current.delay);
+    if (repeatTimer.current.interval) window.clearInterval(repeatTimer.current.interval);
+    repeatTimer.current = null;
+  }, []);
+
+  function stopRepeat() {
+    if (!repeatTimer.current) return;
+    if (repeatTimer.current.delay) window.clearTimeout(repeatTimer.current.delay);
+    if (repeatTimer.current.interval) window.clearInterval(repeatTimer.current.interval);
+    repeatTimer.current = null;
+  }
+
+  function startRepeat(delta: number) {
+    stopRepeat();
+    void timerAction('add', { seconds: delta });
+    const delay = window.setTimeout(() => {
+      const interval = window.setInterval(() => void timerAction('add', { seconds: delta }), 200);
+      repeatTimer.current = { delay: null, interval };
+    }, 450);
+    repeatTimer.current = { delay, interval: null };
+  }
+
+  const commitTimer = () => {
+    setTimerEditing(false);
+    if (timerDraft === timerFocusDraft.current) {
+      setTimerDraft(formatClock(remaining));
+      return;
+    }
+    const seconds = parseClock(timerDraft);
+    setTimerDraft(formatClock(seconds));
+    void timerAction('set', { duration: seconds });
+  };
 
   const setMode = (next: 'auction' | 'wheel') => {
     setView(next);
@@ -222,9 +314,16 @@ export default function AuctionPage() {
   };
 
   const saveName = async () => {
-    if (!auction || !nameDraft.trim() || nameDraft.trim() === auction.name) return;
+    if (!auction) return;
+    const name = nameDraft.trim() || 'Аукцион';
+    if (name === auction.name) {
+      setNameDraft(name);
+      return;
+    }
     try {
-      setAuction(await api.setAuctionName(nameDraft.trim()));
+      const state = await api.setAuctionName(name);
+      setAuction(state);
+      setNameDraft(state.name);
       toast('Название аукциона сохранено');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -304,8 +403,9 @@ export default function AuctionPage() {
 
   const assign = async (lotId: string, donationId: string) => {
     try {
+      const moved = assignedByDonation.has(donationId);
       setAuction(await api.assignAuctionDonation(lotId, donationId));
-      toast('Донат добавлен в лот');
+      toast(moved ? 'Донат перемещён в другой лот' : 'Донат добавлен в лот');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     }
@@ -314,7 +414,7 @@ export default function AuctionPage() {
   const unassign = async (lotId: string, donationId: string) => {
     try {
       setAuction(await api.removeAuctionContribution(lotId, donationId));
-      toast('Донат убран из лота');
+      toast('Донат возвращён в свободные');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     }
@@ -344,11 +444,21 @@ export default function AuctionPage() {
     }
     setBusy('finish');
     try {
-      const winnerLot = wheelState?.winner
-        ? auction.lots.find((lot) => lot.title === wheelState.winner)
-        : undefined;
+      const winnerLot = wheelState?.winnerId
+        ? auction.lots.find((lot) => lot.id === wheelState.winnerId)
+        : wheelState?.winner
+          ? auction.lots.find((lot) => lot.title === wheelState.winner)
+          : undefined;
       const state = await api.finishAuction(winnerLot ? 'wheel' : 'direct', winnerLot?.id);
       setAuction(state);
+      if (wheel) {
+        try {
+          const result = await api.action(wheel.id, 'reset');
+          if (result.state) setWheelState(result.state as RouletteState);
+        } catch {
+          // колесо можно сбросить вручную
+        }
+      }
       toast('Аукцион завершён и сохранён в истории');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -371,6 +481,14 @@ export default function AuctionPage() {
       const state = await api.newAuction('Аукцион');
       setAuction(state);
       setNameDraft(state.name);
+      if (wheel) {
+        try {
+          const result = await api.action(wheel.id, 'reset');
+          if (result.state) setWheelState(result.state as RouletteState);
+        } catch {
+          // колесо можно сбросить вручную
+        }
+      }
       toast('Новый аукцион создан');
     } catch (reason) {
       toast((reason as Error).message, 'error');
@@ -383,7 +501,7 @@ export default function AuctionPage() {
     try {
       const result = await api.action(wheel.id, action);
       if (result.state) setWheelState(result.state as RouletteState);
-      toast(action === 'spin' ? 'Колесо запущено' : 'Колесо сброшено');
+      toast(action === 'spin' ? 'Колесо запущено' : 'Рерол выполнен');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     } finally {
@@ -424,7 +542,6 @@ export default function AuctionPage() {
     <>
       <PageHead
         title="Аукцион"
-        subtitle="Лоты, донаты, таймер и колесо удачи в одной активности."
         actions={
           <>
             <Button
@@ -453,7 +570,6 @@ export default function AuctionPage() {
             <div className="auction-toolbar">
               <div>
                 <h2 className="card-title">Лоты</h2>
-                <p className="muted">Название и сумму можно менять прямо в строке.</p>
               </div>
               <Button size="sm" variant="ghost" icon={<Plus size={14} />} loading={busy === 'add-lot'} onClick={() => void addEmptyLot()}>
                 Лот
@@ -517,11 +633,16 @@ export default function AuctionPage() {
 
                   <div className="lot-money">
                     <input
-                      type="number"
-                      min="0"
-                      defaultValue={lot.total}
+                      key={`${lot.id}:${lot.total}`}
+                      className="lot-sum-input"
+                      inputMode="decimal"
+                      defaultValue={formatAmount(lot.total, Number.isInteger(lot.total) ? 0 : 2)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.currentTarget.blur();
+                      }}
                       onBlur={(event) => {
-                        const total = Number(event.target.value) || 0;
+                        const total = parseAmount(event.target.value);
+                        event.target.value = formatAmount(total, Number.isInteger(total) ? 0 : 2);
                         if (total !== lot.total) {
                           void api
                             .setAuctionLotTotal(lot.id, total)
@@ -531,13 +652,12 @@ export default function AuctionPage() {
                       }}
                       aria-label="Сумма лота"
                     />
-                    <span>сумма</span>
+                    <span className="lot-currency">₽</span>
                   </div>
 
                   {showChances ? (
                     <div className="lot-chance">
-                      <strong>{lot.chance.toFixed(1)}%</strong>
-                      <span>шанс</span>
+                      <strong>{lot.chance.toFixed(1).replace('.', ',')}%</strong>
                     </div>
                   ) : (
                     <div className="lot-chance" />
@@ -573,11 +693,16 @@ export default function AuctionPage() {
           <div className="auction-side">
             <Card className="auction-summary">
               <div className="auction-summary-head">
+                <span className="auction-number">#{auction?.number ?? 1}</span>
                 <input
                   className="auction-name"
                   value={nameDraft}
                   onChange={(event) => setNameDraft(event.target.value)}
                   onBlur={() => void saveName()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                  placeholder="Аукцион"
                   aria-label="Название аукциона"
                 />
                 <StatusChip tone={auction?.active ? 'ok' : 'muted'}>
@@ -598,17 +723,30 @@ export default function AuctionPage() {
                   <span>Люди</span>
                   <strong>{participants}</strong>
                 </div>
-                <div>
-                  <span>Лидер</span>
-                  <strong>{topChance ? `${Math.round(topChance)}%` : '—'}</strong>
-                </div>
               </div>
 
-              <div className="auction-timer">
+              <div className={`auction-timer ${timerLow ? 'low' : ''}`}>
                 <div className="auction-timer-head">
                   <span>До конца аукциона</span>
-                  <strong className={timerRunning ? 'running' : ''}>{formatClock(remaining)}</strong>
+                  <input
+                    className={`auction-timer-input ${timerRunning ? 'running' : ''} ${timerLow ? 'low' : ''}`}
+                    value={timerEditing ? timerDraft : formatClock(remaining)}
+                    onFocus={(event) => {
+                      setTimerEditing(true);
+                      const draft = formatClock(remaining);
+                      setTimerDraft(draft);
+                      timerFocusDraft.current = draft;
+                      event.currentTarget.select();
+                    }}
+                    onChange={(event) => setTimerDraft(event.target.value)}
+                    onBlur={commitTimer}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
+                    aria-label="Время таймера аукциона"
+                  />
                 </div>
+                {timerFinished ? <div className="auction-finished">Аукцион завершён</div> : null}
                 <div className="auction-timer-actions">
                   <Button
                     size="sm"
@@ -621,27 +759,33 @@ export default function AuctionPage() {
                   <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={() => void timerAction('reset')}>
                     Сброс
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => void timerAction('add', { seconds: 60 })}>
-                    +1 мин
-                  </Button>
-                </div>
-                <div className="auction-timer-settings">
-                  <label>
-                    Длительность
-                    <input
-                      type="number"
-                      min="1"
-                      value={durationMinutes}
-                      onChange={(event) => setDurationMinutes(event.target.value)}
-                    />
-                    мин
-                  </label>
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => void timerAction('set', { duration: (Number(durationMinutes) || 1) * 60 })}
+                    icon={<Minus size={14} />}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      startRepeat(-60);
+                    }}
+                    onPointerUp={stopRepeat}
+                    onPointerLeave={stopRepeat}
+                    onPointerCancel={stopRepeat}
                   >
-                    Задать
+                    1 мин
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Plus size={14} />}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      startRepeat(60);
+                    }}
+                    onPointerUp={stopRepeat}
+                    onPointerLeave={stopRepeat}
+                    onPointerCancel={stopRepeat}
+                  >
+                    1 мин
                   </Button>
                 </div>
                 <div className="auction-timer-settings">
@@ -675,19 +819,32 @@ export default function AuctionPage() {
             </Card>
 
             <Card className="auction-feed">
-              <div className="card-head">
+              <div className="auction-feed-head">
                 <h2 className="card-title">Донаты</h2>
-                <Select value={filter} aria-label="Фильтр донатов" onChange={(event) => setFilter(event.target.value as typeof filter)}>
-                  <option value="free">Свободные</option>
-                  <option value="all">Все</option>
-                </Select>
+                <div className="auction-feed-filters">
+                  <Select value={filter} aria-label="Фильтр донатов" onChange={(event) => setFilter(event.target.value as typeof filter)}>
+                    <option value="free">Свободные</option>
+                    <option value="added">Добавленные</option>
+                    <option value="all">Все</option>
+                  </Select>
+                  <Select value={feedSort} aria-label="Сортировка донатов" onChange={(event) => setFeedSort(event.target.value as typeof feedSort)}>
+                    <option value="date_desc">Сначала новые</option>
+                    <option value="date_asc">Сначала старые</option>
+                    <option value="amount_desc">По сумме ↓</option>
+                    <option value="amount_asc">По сумме ↑</option>
+                  </Select>
+                </div>
               </div>
 
               {visibleDonations.length === 0 ? (
                 <EmptyState
                   icon={<Gavel size={22} />}
-                  title="Свободных донатов нет"
-                  text="Новые донаты появятся здесь и их можно превратить в лот."
+                  title={filter === 'added' ? 'Добавленных донатов нет' : 'Донатов нет'}
+                  text={
+                    filter === 'added'
+                      ? 'Донаты, добавленные в лоты, появятся здесь.'
+                      : 'Новые донаты появятся здесь, когда приём включён.'
+                  }
                 />
               ) : null}
 
@@ -723,13 +880,33 @@ export default function AuctionPage() {
                       </div>
                       <div className="donation-actions">
                         {lot ? (
-                          <span className="assigned-chip">
-                            <CheckCircle2 size={14} />
-                            {lot.title}
-                            <button type="button" aria-label="Убрать из лота" onClick={() => void unassign(lot.id, donation.id)}>
-                              <X size={13} />
-                            </button>
-                          </span>
+                          <>
+                            <span className="assigned-chip">
+                              <CheckCircle2 size={14} />
+                              {lot.title}
+                              <button type="button" aria-label="Убрать из лота" onClick={() => void unassign(lot.id, donation.id)}>
+                                <X size={13} />
+                              </button>
+                            </span>
+                            {lots.some((item) => item.id !== lot.id && item.status === 'active') ? (
+                              <Select
+                                value=""
+                                aria-label="Переместить донат в другой лот"
+                                onChange={(event) => {
+                                  if (event.target.value) void assign(event.target.value, donation.id);
+                                }}
+                              >
+                                <option value="">Переместить…</option>
+                                {lots
+                                  .filter((item) => item.id !== lot.id && item.status === 'active')
+                                  .map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                      {item.title}
+                                    </option>
+                                  ))}
+                              </Select>
+                            ) : null}
+                          </>
                         ) : (
                           <>
                             <Button
@@ -765,44 +942,50 @@ export default function AuctionPage() {
         </div>
       ) : (
         <div className="auction-wheel-layout">
-          <Card className="auction-wheel-stage" padded={false}>
-            <div className="auction-wheel-top">
-              <span>Колесо удачи</span>
-              <div className="auction-wheel-format">
-                <Select
-                  value={wheelFormat}
-                  aria-label="Формат колеса"
-                  onChange={(event) => void updateWheelConfig({ format: event.target.value })}
-                >
-                  <option value="normal">Обычный</option>
-                  <option value="dropout">Выбывание</option>
-                </Select>
-              </div>
-            </div>
+          <div className="auction-wheel-stage">
             {wheelDetail ? (
               <iframe
                 key={wheelKey}
                 ref={iframeRef}
                 title="Колесо удачи"
-                src={`${wheelDetail.url}?scene=1&always=1&v=${wheelKey}`}
+                src={`${wheelDetail.url}?embed=1&always=1&v=${wheelKey}`}
               />
             ) : (
               <div className="wheel-loading">Создаём колесо…</div>
             )}
-            <div className="auction-wheel-actions">
-              <Button variant="primary" icon={<Trophy size={16} />} loading={busy === 'spin'} onClick={() => void wheelAction('spin')}>
-                Крутить
-              </Button>
-              <Button icon={<RotateCcw size={16} />} loading={busy === 'reset'} onClick={() => void wheelAction('reset')}>
-                Сбросить
-              </Button>
-              <Button icon={<RotateCcw size={14} />} onClick={() => setWheelKey((key) => key + 1)}>
-                Обновить
-              </Button>
-            </div>
-          </Card>
+          </div>
 
           <div className="auction-wheel-side">
+            <div className="auction-wheel-controls">
+              <div className="auction-wheel-actions">
+                <Button variant="primary" icon={<Trophy size={16} />} loading={busy === 'spin'} onClick={() => void wheelAction('spin')}>
+                  Крутить
+                </Button>
+                <Button icon={<RotateCcw size={16} />} loading={busy === 'reset'} onClick={() => void wheelAction('reset')}>
+                  Рерол
+                </Button>
+                <Button icon={<RotateCcw size={14} />} onClick={() => setWheelKey((key) => key + 1)}>
+                  Обновить
+                </Button>
+              </div>
+              <div className="segmented segmented-accent auction-wheel-format" role="group" aria-label="Формат колеса">
+                <button
+                  type="button"
+                  className={wheelFormat === 'normal' ? 'on' : ''}
+                  onClick={() => void updateWheelConfig({ format: 'normal' })}
+                >
+                  Обычный
+                </button>
+                <button
+                  type="button"
+                  className={wheelFormat === 'dropout' ? 'on' : ''}
+                  onClick={() => void updateWheelConfig({ format: 'dropout' })}
+                >
+                  Выбывание
+                </button>
+              </div>
+            </div>
+
             <Card className="auction-participants">
               <div className="card-head">
                 <h2 className="card-title">Участники</h2>
@@ -825,18 +1008,11 @@ export default function AuctionPage() {
                       <span className="participant-amount">
                         {hideAmounts ? '•••' : formatMoney(lot.total, 'RUB')}
                       </span>
-                      <span className="participant-chance">{lot.chance.toFixed(1)}%</span>
+                      <span className="participant-chance">{lot.chance.toFixed(1).replace('.', ',')}%</span>
                     </div>
                   );
                 })}
               </div>
-              {wheelState?.winner ? (
-                <div className="auction-wheel-winner">
-                  <Trophy size={16} />
-                  <span>Победитель</span>
-                  <strong>{wheelState.winner}</strong>
-                </div>
-              ) : null}
             </Card>
 
             <Card className="auction-wheel-settings">

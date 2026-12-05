@@ -170,6 +170,23 @@ export function SettingsForm({
             </Select>
           </Field>
         );
+      case 'segmented':
+        return (
+          <Field key={field.key} label={field.label} help={field.help}>
+            <div className="segmented segmented-accent" role="group" aria-label={field.label}>
+              {field.options.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={String(value ?? field.default) === option.value ? 'on' : ''}
+                  onClick={() => setValue(field.key, option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </Field>
+        );
       case 'toggle':
         return (
           <div key={field.key} className="field field-toggle">
@@ -258,6 +275,12 @@ export function SettingsForm({
       onSubmit={(event) => {
         event.preventDefault();
         void onSave(draft);
+      }}
+      onKeyDown={(event) => {
+        const tag = (event.target as HTMLElement).tagName;
+        if (event.key === 'Enter' && tag !== 'BUTTON' && tag !== 'TEXTAREA') {
+          event.preventDefault();
+        }
       }}
     >
       <div className="settings-stack">

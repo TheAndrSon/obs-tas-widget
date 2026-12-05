@@ -444,6 +444,7 @@ export class QueueRuntime extends LinkedRuntime {
     return {
       items,
       title: this.string('queue.title', 'Очередь'),
+      size: this.string('queue.size', 'standard') === 'narrow' ? 'narrow' : 'standard',
       panelBackground: this.bool('appearance.background', true),
       appearance: readAppearance(this.widget.config),
     };

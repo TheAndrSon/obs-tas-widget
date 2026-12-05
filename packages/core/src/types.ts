@@ -8,6 +8,7 @@ export type SettingField =
   | (BaseSetting & { type: 'number'; default: number; min?: number; max?: number; step?: number })
   | (BaseSetting & { type: 'toggle'; default: boolean })
   | (BaseSetting & { type: 'select'; default: string; options: SettingOption[] })
+  | (BaseSetting & { type: 'segmented'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
   | (BaseSetting & { type: 'color'; default: string })
   | (BaseSetting & { type: 'schedule'; default: PriceRule[] })
@@ -199,6 +200,7 @@ export type RouletteState = {
   spinning: boolean;
   lastWinner: string | null;
   winner: string | null;
+  winnerId?: string | null;
   winnerImage: string | null;
   eliminated: string | null;
   eliminatedIds: string[];
@@ -219,6 +221,7 @@ export type RouletteState = {
 export type QueueState = {
   items: QueueItem[];
   title: string;
+  size: 'standard' | 'narrow';
   panelBackground: boolean;
   appearance: WidgetAppearance;
 };
@@ -326,9 +329,11 @@ export type AuctionTimer = {
 export type AuctionState = {
   active: boolean;
   name: string;
+  number: number;
   startedAt: string;
   lots: AuctionLotView[];
   contributions: AuctionContribution[];
+  donationIds: string[];
   total: number;
   winner: AuctionWinner | null;
   timer: AuctionTimer;
@@ -338,6 +343,7 @@ export type AuctionState = {
 export type AuctionHistoryEntry = {
   id: string;
   name: string;
+  number: number;
   startedAt: string;
   endedAt: string;
   method: 'direct' | 'wheel';

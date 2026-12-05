@@ -80,6 +80,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      type="button"
       {...rest}
       disabled={disabled || loading}
       className={`btn btn-${variant} btn-${size} ${className}`.trim()}
@@ -97,7 +98,7 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function IconButton({ label, children, className = '', ...rest }: IconButtonProps) {
   return (
-    <button {...rest} aria-label={label} title={label} className={`icon-btn ${className}`.trim()}>
+    <button type="button" {...rest} aria-label={label} title={label} className={`icon-btn ${className}`.trim()}>
       {children}
     </button>
   );

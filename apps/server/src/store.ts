@@ -36,9 +36,11 @@ type Database = {
   auction: {
     active: boolean;
     name: string;
+    number: number;
     startedAt: string;
     lots: AuctionLot[];
     contributions: AuctionContribution[];
+    donationIds: string[];
     winner: AuctionWinner | null;
     timer: AuctionState['timer'];
     updatedAt: string;
@@ -52,9 +54,11 @@ function defaultAuction(): Database['auction'] {
   return {
     active: false,
     name: 'Аукцион',
+    number: 1,
     startedAt: new Date().toISOString(),
     lots: [],
     contributions: [],
+    donationIds: [],
     winner: null,
     timer: {
       duration: 600,
@@ -158,9 +162,12 @@ export class JsonStore {
       db.donations ??= [];
       db.queue ??= [];
       db.auction ??= defaultAuction();
+      db.auctionHistory ??= [];
       db.auction.lots ??= [];
       db.auction.contributions ??= [];
       db.auction.name ??= 'Аукцион';
+      db.auction.number ??= db.auctionHistory.length + 1;
+      db.auction.donationIds ??= db.donations.map((donation) => donation.id);
       db.auction.startedAt ??= new Date().toISOString();
       db.auction.winner ??= null;
       db.auction.timer ??= {
@@ -178,7 +185,10 @@ export class JsonStore {
         favorite: Boolean(lot.favorite),
         lockedPercentage: lot.lockedPercentage ?? null,
       }));
-      db.auctionHistory ??= [];
+      db.auctionHistory = db.auctionHistory.map((entry) => ({
+        ...entry,
+        number: Number(entry.number) || 1,
+      }));
       db.settings ??= defaultSettings();
       db.settings.auction ??= defaultSettings().auction;
       db.events ??= [];
@@ -298,6 +308,10 @@ export class JsonStore {
       createdAt: new Date().toISOString(),
     };
     this.db.donations.push(donation);
+    if (this.db.auction.active) {
+      this.db.auction.donationIds.push(donation.id);
+      this.db.auction.updatedAt = new Date().toISOString();
+    }
     this.saveSoon();
     return donation;
   }
@@ -508,6 +522,7 @@ export class JsonStore {
     });
     const total = Math.round(lots.reduce((sum, lot) => sum + lot.total, 0) * 100) / 100;
     for (const lot of lots) lot.chance = total > 0 ? (lot.total / total) * 100 : 0;
+    lots.sort((a, b) => b.total - a.total || b.chance - a.chance || a.title.localeCompare(b.title));
     return { lots, total };
   }
 
@@ -521,18 +536,34 @@ export class JsonStore {
   }
 
   getAuction(): AuctionState {
+    this.expireAuctionTimer();
     const { lots, total } = this.auctionLotViews();
+    const knownDonations = new Set(this.db.donations.map((donation) => donation.id));
     return {
       active: this.db.auction.active,
       name: this.db.auction.name,
+      number: this.db.auction.number,
       startedAt: this.db.auction.startedAt,
       lots,
       contributions: this.db.auction.contributions.map((item) => ({ ...item })),
+      donationIds: this.db.auction.donationIds.filter((id) => knownDonations.has(id)),
       total,
       winner: this.db.auction.winner,
       timer: this.auctionTimerView(),
       updatedAt: this.db.auction.updatedAt,
     };
+  }
+
+  private expireAuctionTimer(): void {
+    const timer = this.db.auction.timer;
+    if (!timer.running || !timer.endsAt) return;
+    if (Date.parse(timer.endsAt) > Date.now()) return;
+    timer.remaining = 0;
+    timer.running = false;
+    timer.endsAt = null;
+    this.db.auction.active = false;
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
   }
 
   auctionTimerAction(
@@ -556,6 +587,7 @@ export class JsonStore {
       timer.remaining = seconds;
       timer.endsAt = new Date(Date.now() + seconds * 1000).toISOString();
       timer.running = seconds > 0;
+      if (seconds > 0) this.db.auction.active = true;
     } else if (action === 'pause') {
       timer.remaining = current.remaining;
       timer.running = false;
@@ -609,7 +641,9 @@ export class JsonStore {
 
   createAuctionLotFromDonation(donationId: string): AuctionLot | undefined {
     const donation = this.getDonation(donationId);
-    if (!donation) return undefined;
+    if (!donation || !this.db.auction.donationIds.includes(donationId)) return undefined;
+    const assigned = this.db.auction.contributions.find((item) => item.donationId === donationId);
+    if (assigned) return this.db.auction.lots.find((lot) => lot.id === assigned.lotId);
     const title = donation.message.trim() || donation.donorName || 'Лот';
     const lot = this.createAuctionLot({ title, amount: 0 });
     this.assignAuctionDonation(lot.id, donationId);
@@ -688,15 +722,29 @@ export class JsonStore {
     timer.endsAt = new Date(Date.now() + next * 1000).toISOString();
   }
 
+  private cleanupAuctionLot(lotId: string): void {
+    const lot = this.db.auction.lots.find((item) => item.id === lotId);
+    if (!lot) return;
+    const count = this.db.auction.contributions.filter((item) => item.lotId === lotId).length;
+    if (count === 0 && (Number(lot.amount) || 0) === 0) {
+      this.db.auction.lots = this.db.auction.lots.filter((item) => item.id !== lotId);
+    }
+  }
+
   assignAuctionDonation(lotId: string, donationId: string): AuctionContribution | undefined {
     const lot = this.db.auction.lots.find((item) => item.id === lotId);
     const donation = this.getDonation(donationId);
     if (!lot || lot.status !== 'active' || !donation) return undefined;
+    if (!this.db.auction.donationIds.includes(donationId)) return undefined;
 
     const existing = this.db.auction.contributions.find((item) => item.donationId === donationId);
     if (existing) {
-      existing.lotId = lotId;
-      existing.amount = donation.amountBase;
+      if (existing.lotId !== lotId) {
+        const previousLotId = existing.lotId;
+        existing.lotId = lotId;
+        existing.amount = donation.amountBase;
+        this.cleanupAuctionLot(previousLotId);
+      }
       this.extendAuctionTimer();
       this.db.auction.updatedAt = new Date().toISOString();
       this.saveSoon();
@@ -724,6 +772,7 @@ export class JsonStore {
     );
     const removed = this.db.auction.contributions.length !== before;
     if (removed) {
+      this.cleanupAuctionLot(lotId);
       this.db.auction.updatedAt = new Date().toISOString();
       this.saveSoon();
     }
@@ -752,6 +801,7 @@ export class JsonStore {
     const entry: AuctionHistoryEntry = {
       id: randomUUID(),
       name: this.db.auction.name,
+      number: this.db.auction.number,
       startedAt: this.db.auction.startedAt,
       endedAt: new Date().toISOString(),
       method,
@@ -774,6 +824,7 @@ export class JsonStore {
     this.db.auction = {
       ...defaultAuction(),
       name: name?.trim() || 'Аукцион',
+      number: this.db.auction.number + 1,
     };
     this.saveSoon();
     return this.getAuction();
@@ -797,6 +848,7 @@ export class JsonStore {
     this.db.auction = {
       ...defaultAuction(),
       name: `${entry.name} · копия`,
+      number: this.db.auction.number + 1,
       lots: entry.lots.map((lot) => ({
         id: randomUUID(),
         title: lot.title,

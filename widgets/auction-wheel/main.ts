@@ -25,8 +25,10 @@ type State = {
 type Segment = { task: SpinTask; start: number; end: number; color: string; path: SVGPathElement };
 
 const isPreview = location.pathname.startsWith('/preview/');
-const sceneBackdrop = isPreview || new URLSearchParams(location.search).get('scene') === '1';
-const alwaysVisible = new URLSearchParams(location.search).get('always') === '1';
+const query = new URLSearchParams(location.search);
+const sceneBackdrop = isPreview || query.get('scene') === '1';
+const alwaysVisible = query.get('always') === '1';
+const embedded = query.get('embed') === '1';
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 
 const stage = document.getElementById('stage')!;
@@ -44,6 +46,7 @@ const hubMark = document.getElementById('hubMark')!;
 const hubImage = document.getElementById('hubImage') as HTMLImageElement;
 
 if (sceneBackdrop) document.body.classList.add('preview-scene');
+if (embedded) document.body.classList.add('embed');
 if (alwaysVisible || isPreview) stage.classList.add('show');
 
 let state: State | null = null;
@@ -90,22 +93,6 @@ function buildWheel(tasks: SpinTask[], colors: string[]): void {
     topLabel.textContent = 'Нет лотов';
     return;
   }
-  const accent =
-    getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7c5cfc';
-  if (tasks.length === 1) {
-    const task = tasks[0]!;
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M200,10 A190,190 0 1,1 199.99,10 Z');
-    path.setAttribute('fill', accent);
-    path.setAttribute('stroke', 'rgba(255,255,255,.08)');
-    path.dataset.index = '0';
-    path.dataset.id = task.id;
-    path.classList.add('sector');
-    svg.appendChild(path);
-    segments.push({ task, start: -90, end: 270, color: accent, path });
-    applyHighlight();
-    return;
-  }
   let cursor = -90;
   for (let index = 0; index < tasks.length; index += 1) {
     const task = tasks[index]!;
@@ -115,9 +102,16 @@ function buildWheel(tasks: SpinTask[], colors: string[]): void {
     cursor = end;
     const color = colors[index] ?? COLORS[index % COLORS.length]!;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const p1 = point(start, 190);
-    const p2 = point(end, 190);
-    path.setAttribute('d', `M200,200 L${p1.x},${p1.y} A190,190 0 0,1 ${p2.x},${p2.y} Z`);
+    if (span >= 359.999) {
+      path.setAttribute('d', 'M200,10 A190,190 0 1,1 199.99,10 Z');
+    } else if (span > 0.001) {
+      const p1 = point(start, 190);
+      const p2 = point(end, 190);
+      const large = span > 180 ? 1 : 0;
+      path.setAttribute('d', `M200,200 L${p1.x},${p1.y} A190,190 0 ${large},1 ${p2.x},${p2.y} Z`);
+    } else {
+      path.setAttribute('d', 'M200,200 Z');
+    }
     path.setAttribute('fill', color);
     path.setAttribute('stroke', 'rgba(255,255,255,.08)');
     path.setAttribute('stroke-width', '1');
@@ -276,24 +270,46 @@ function spin(
   resultTimer = window.setTimeout(() => {
     if (format === 'dropout') {
       const winnerText = finalWinner ?? eliminated ?? winner.task.label;
-      showResult(finalWinner ? 'Победитель' : 'Выбыл', winnerText, finalWinner ? null : null);
+      showResult(finalWinner ? 'Победитель' : 'Выбыл', winnerText, null);
     } else {
       showResult('Победитель', winner.task.label, winner.task.imageUrl ?? null);
     }
   }, duration);
 
-  hideTimer = window.setTimeout(() => {
-    result.hidden = true;
-    const more = lastRemaining > 0 || (state?.pending ?? 0) > 0;
-    if (!more && !alwaysVisible) stage.classList.remove('show');
-    if (!more) {
-      const segment = currentSector();
-      setTopLabel(segment?.task.label ?? 'Колесо удачи');
-    }
-  }, duration + Math.max(800, hold));
+  if (format === 'dropout' && !finalWinner) {
+    hideTimer = window.setTimeout(() => {
+      result.hidden = true;
+      const more = lastRemaining > 0 || (state?.pending ?? 0) > 0;
+      if (!more && !alwaysVisible) stage.classList.remove('show');
+      if (!more) {
+        const segment = currentSector();
+        setTopLabel(segment?.task.label ?? 'Колесо удачи');
+      }
+    }, duration + Math.max(800, hold));
+  }
+}
+
+function resetVisual(): void {
+  clearTimers();
+  rotation = 0;
+  wheel.style.transitionDuration = '0ms';
+  wheel.style.transform = 'rotate(0deg)';
+  result.hidden = true;
+  highlightedId = null;
+  applyHighlight();
+  if (!alwaysVisible && !isPreview) stage.classList.remove('show');
+  const segment = currentSector();
+  setTopLabel(segment?.task.label ?? 'Колесо удачи');
 }
 
 function render(next: State): void {
+  const previous = state;
+  const previousWinner = previous?.winner ?? null;
+  const hadFlow =
+    Boolean(previous?.spinning) ||
+    Boolean(previous?.winner) ||
+    (previous?.eliminatedIds?.length ?? 0) > 0 ||
+    (previous?.pending ?? 0) > 0;
   state = next;
   applyPanelAppearance(next.appearance);
   card.classList.toggle('no-bg', !next.panelBackground);
@@ -301,6 +317,14 @@ function render(next: State): void {
   buildLights(next.lights);
   updateHub(next.centerImage);
   if (alwaysVisible || isPreview) stage.classList.add('show');
+  if (!next.spinning && !next.winner && next.pending === 0 && next.eliminatedIds.length === 0 && hadFlow) {
+    resetVisual();
+    return;
+  }
+  if (!next.spinning && next.winner && next.winner !== previousWinner) {
+    showResult('Победитель', next.winner, next.winnerImage ?? null);
+    stage.classList.add('show');
+  }
   if (!next.spinning && !highlightedId) {
     const segment = currentSector();
     setTopLabel(next.winner ?? segment?.task.label ?? 'Колесо удачи');

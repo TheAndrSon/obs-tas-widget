@@ -102,7 +102,7 @@ function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance)
     const p2 = point(end, radius);
     const fill = colors[index] ?? COLORS[index % COLORS.length]!;
 
-    if (count === 1) {
+    if (count === 1 || span >= 359.999) {
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       circle.setAttribute('cx', '200');
       circle.setAttribute('cy', '200');
@@ -110,11 +110,12 @@ function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance)
       circle.setAttribute('fill', fill);
       circle.setAttribute('stroke', 'rgba(255,255,255,.08)');
       svg.appendChild(circle);
-    } else {
+    } else if (span > 0.001) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const large = span > 180 ? 1 : 0;
       path.setAttribute(
         'd',
-        `M200,200 L${p1.x},${p1.y} A${radius},${radius} 0 0,1 ${p2.x},${p2.y} Z`,
+        `M200,200 L${p1.x},${p1.y} A${radius},${radius} 0 ${large},1 ${p2.x},${p2.y} Z`,
       );
       path.setAttribute('fill', fill);
       path.setAttribute('stroke', 'rgba(255,255,255,.08)');

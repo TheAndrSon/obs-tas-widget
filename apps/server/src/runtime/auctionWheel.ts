@@ -31,6 +31,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
   private spinning = false;
   private lastWinner: string | null = null;
   private winner: string | null = null;
+  private winnerId: string | null = null;
   private eliminated: string | null = null;
   private eliminatedIds: string[] = [];
   private spinTimer: NodeJS.Timeout | null = null;
@@ -47,11 +48,26 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     return this.store
       .getAuction()
       .lots.filter((lot) => lot.total > 0)
-      .map((lot) => ({ id: lot.id, label: lot.title, weight: lot.total }));
+      .map((lot) => ({ id: lot.id, label: lot.title, weight: lot.total }))
+      .sort((a, b) => b.weight - a.weight);
   }
 
   private currentTasks(): SpinTask[] {
-    return this.liveItems ?? this.auctionTasks();
+    if (!this.liveItems) return this.auctionTasks();
+    const base = this.auctionTasks();
+    const byId = new Map(base.map((task) => [task.id, task]));
+    const merged: SpinTask[] = [];
+    for (const item of this.liveItems) {
+      const fresh = byId.get(item.id);
+      if (fresh) merged.push(fresh);
+    }
+    const known = new Set(merged.map((task) => task.id));
+    for (const task of base) {
+      if (known.has(task.id) || this.eliminatedIds.includes(task.id)) continue;
+      merged.push(task);
+    }
+    this.liveItems = merged;
+    return merged;
   }
 
   private colorsFor(tasks: SpinTask[]): string[] {
@@ -82,6 +98,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     this.flowWinner = finalWinner;
     this.eliminatedIds = [];
     this.winner = null;
+    this.winnerId = null;
     this.eliminated = null;
   }
 
@@ -98,6 +115,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
         this.pending = 0;
         this.spinning = false;
         this.winner = this.liveItems?.[0]?.label ?? this.flowWinner?.label ?? null;
+        this.winnerId = this.liveItems?.[0]?.id ?? this.flowWinner?.id ?? null;
         this.lastWinner = this.winner;
         this.broadcast(true);
         return;
@@ -139,10 +157,12 @@ export class AuctionWheelRuntime extends LinkedRuntime {
       this.eliminatedIds = [...this.eliminatedIds, winner.id];
       if (this.liveItems.length === 1) {
         this.winner = this.liveItems[0]!.label;
+        this.winnerId = this.liveItems[0]!.id;
         this.lastWinner = this.winner;
       }
     } else {
       this.winner = winner.label;
+      this.winnerId = winner.id;
       this.lastWinner = winner.label;
     }
     this.store.addEvent(this.widget.id, 'system', {
@@ -167,6 +187,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
     this.dropoutOrder = [];
     this.flowWinner = null;
     this.winner = null;
+    this.winnerId = null;
     this.eliminated = null;
     this.eliminatedIds = [];
     this.lastWinner = null;
@@ -197,6 +218,7 @@ export class AuctionWheelRuntime extends LinkedRuntime {
       spinning: this.spinning,
       lastWinner: this.lastWinner,
       winner: this.winner,
+      winnerId: this.winnerId,
       winnerImage: null,
       eliminated: this.eliminated,
       eliminatedIds: this.eliminatedIds,
