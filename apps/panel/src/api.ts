@@ -1,4 +1,6 @@
 import type {
+  AppSettings,
+  AuctionHistoryEntry,
   AuctionState,
   Donation,
   DonationStats,
@@ -120,18 +122,51 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ active }),
     }),
-  createAuctionLot: (title: string, description = '') =>
+  setAuctionName: (name: string) =>
+    request<AuctionState>('/api/auction', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  auctionHistory: () => request<AuctionHistoryEntry[]>('/api/auction/history'),
+  deleteAuctionHistory: (id: string) =>
+    request<AuctionHistoryEntry[]>(`/api/auction/history/${id}`, { method: 'DELETE' }),
+  restoreAuctionHistory: (id: string) =>
+    request<AuctionState>(`/api/auction/history/${id}/restore`, { method: 'POST' }),
+  finishAuction: (method: 'direct' | 'wheel', winnerLotId?: string) =>
+    request<AuctionState>('/api/auction/finish', {
+      method: 'POST',
+      body: JSON.stringify({ method, winnerLotId }),
+    }),
+  newAuction: (name?: string) =>
+    request<AuctionState>('/api/auction/new', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  createAuctionLot: (title: string, description = '', amount = 0, color?: string) =>
     request<AuctionState>('/api/auction/lots', {
       method: 'POST',
-      body: JSON.stringify({ title, description }),
+      body: JSON.stringify({ title, description, amount, color }),
     }),
   updateAuctionLot: (
     id: string,
-    patch: { title?: string; description?: string; status?: 'active' | 'closed' },
+    patch: {
+      title?: string;
+      description?: string;
+      status?: 'active' | 'closed';
+      amount?: number;
+      favorite?: boolean;
+      lockedPercentage?: number | null;
+      color?: string;
+    },
   ) =>
     request<AuctionState>(`/api/auction/lots/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
+    }),
+  addAuctionLotAmount: (id: string, amount: number, mode: 'add' | 'set' = 'add') =>
+    request<AuctionState>(`/api/auction/lots/${id}/amount`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, mode }),
     }),
   deleteAuctionLot: (id: string) =>
     request<AuctionState>(`/api/auction/lots/${id}`, { method: 'DELETE' }),
@@ -143,5 +178,11 @@ export const api = {
   removeAuctionContribution: (lotId: string, donationId: string) =>
     request<AuctionState>(`/api/auction/lots/${lotId}/donations/${donationId}`, {
       method: 'DELETE',
+    }),
+  settings: () => request<AppSettings>('/api/settings'),
+  updateSettings: (patch: Partial<AppSettings>) =>
+    request<AppSettings>('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
     }),
 };

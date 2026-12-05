@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Monitor, Moon, Server, Sun } from 'lucide-react';
+import type { AppSettings } from '@obs-widgets/core';
 import { api, type Me } from '../api';
-import { Card, PageHead } from '../components/ui';
+import { Button, Card, Field, PageHead, RangeField, Switch, TextInput, useToast } from '../components/ui';
 import { useTheme } from '../theme';
 
 const CHOICES = [
@@ -12,15 +13,38 @@ const CHOICES = [
 
 export default function SettingsPage() {
   const { choice, setChoice } = useTheme();
+  const toast = useToast();
   const [me, setMe] = useState<Me | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.me().then(setMe).catch(() => undefined);
+    api.settings().then(setSettings).catch(() => undefined);
   }, []);
+
+  const patchAuction = (patch: Partial<AppSettings['auction']>) => {
+    setSettings((current) =>
+      current ? { ...current, auction: { ...current.auction, ...patch } } : current,
+    );
+  };
+
+  const save = async () => {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      setSettings(await api.updateSettings(settings));
+      toast('Настройки сохранены');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
-      <PageHead title="Настройки" subtitle="Внешний вид и сведения о стенде" />
+      <PageHead title="Настройки" subtitle="Внешний вид, аукцион и сведения о стенде" />
 
       <Card>
         <h2 className="card-title">Тема</h2>
@@ -41,6 +65,85 @@ export default function SettingsPage() {
             );
           })}
         </div>
+      </Card>
+
+      <Card>
+        <div className="card-head">
+          <h2 className="card-title">Аукцион</h2>
+          <Button size="sm" variant="primary" loading={saving} disabled={!settings} onClick={() => void save()}>
+            Сохранить
+          </Button>
+        </div>
+        {settings ? (
+          <div className="form-grid">
+            <div className="field field-toggle">
+              <Switch
+                label="Показывать шансы"
+                help="Процент рядом с каждым лотом."
+                checked={settings.auction.showChances}
+                onChange={(value) => patchAuction({ showChances: value })}
+              />
+            </div>
+            <div className="field field-toggle">
+              <Switch
+                label="Показывать участников"
+                help="Имена донатеров в строке лота."
+                checked={settings.auction.showContributors}
+                onChange={(value) => patchAuction({ showContributors: value })}
+              />
+            </div>
+            <div className="field field-toggle">
+              <Switch
+                label="Скрывать суммы"
+                help="Показывать ••• вместо денег в панели."
+                checked={settings.auction.hideAmounts}
+                onChange={(value) => patchAuction({ hideAmounts: value })}
+              />
+            </div>
+            <div className="field field-toggle">
+              <Switch
+                label="Показывать общий банк"
+                checked={settings.auction.showTotal}
+                onChange={(value) => patchAuction({ showTotal: value })}
+              />
+            </div>
+            <Field label="Сумма нового лота" htmlFor="auction-default-amount" help="Подставляется в форму.">
+              <TextInput
+                id="auction-default-amount"
+                type="number"
+                min="0"
+                value={settings.auction.defaultLotAmount}
+                onChange={(event) => patchAuction({ defaultLotAmount: Number(event.target.value) || 0 })}
+              />
+            </Field>
+            <Field label="Фон аукциона (URL)" htmlFor="auction-background">
+              <TextInput
+                id="auction-background"
+                value={settings.auction.backgroundImage}
+                placeholder="https://…"
+                onChange={(event) => patchAuction({ backgroundImage: event.target.value })}
+              />
+            </Field>
+            <RangeField
+              label="Затемнение фона"
+              min={0}
+              max={0.9}
+              step={0.05}
+              value={settings.auction.backgroundOpacity}
+              onChange={(value) => patchAuction({ backgroundOpacity: value })}
+            />
+            <RangeField
+              label="Размытие фона"
+              min={0}
+              max={40}
+              step={1}
+              value={settings.auction.backgroundBlur}
+              onChange={(value) => patchAuction({ backgroundBlur: value })}
+            />
+          </div>
+        ) : (
+          <p className="muted">Загрузка…</p>
+        )}
       </Card>
 
       <Card>

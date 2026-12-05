@@ -278,6 +278,9 @@ export class DonateTimerRuntime implements WidgetRuntime {
     donation?: Donation;
     error?: string;
   }> {
+    if (!this.bool('donations.enabled', true)) {
+      return { ok: false, error: 'Приём донатов остановлен' };
+    }
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       return { ok: false, error: 'Сумма должна быть больше нуля' };

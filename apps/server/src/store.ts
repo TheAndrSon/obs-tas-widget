@@ -2,10 +2,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
+  AppSettings,
   AuctionContribution,
+  AuctionHistoryEntry,
   AuctionLot,
   AuctionLotStatus,
   AuctionState,
+  AuctionWinner,
   Donation,
   DonationFilters,
   DonationStats,
@@ -32,11 +35,44 @@ type Database = {
   queue: QueueItem[];
   auction: {
     active: boolean;
+    name: string;
+    startedAt: string;
     lots: AuctionLot[];
     contributions: AuctionContribution[];
+    winner: AuctionWinner | null;
+    updatedAt: string;
   };
+  auctionHistory: AuctionHistoryEntry[];
+  settings: AppSettings;
   events: StoredEvent[];
 };
+
+function defaultAuction(): Database['auction'] {
+  return {
+    active: false,
+    name: 'Аукцион',
+    startedAt: new Date().toISOString(),
+    lots: [],
+    contributions: [],
+    winner: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function defaultSettings(): AppSettings {
+  return {
+    auction: {
+      showChances: true,
+      showContributors: true,
+      hideAmounts: false,
+      showTotal: true,
+      defaultLotAmount: 0,
+      backgroundImage: '',
+      backgroundOpacity: 0.35,
+      backgroundBlur: 18,
+    },
+  };
+}
 
 function defaultDb(): Database {
   return {
@@ -46,7 +82,9 @@ function defaultDb(): Database {
     integrations: [],
     donations: [],
     queue: [],
-    auction: { active: false, lots: [], contributions: [] },
+    auction: defaultAuction(),
+    auctionHistory: [],
+    settings: defaultSettings(),
     events: [],
   };
 }
@@ -98,9 +136,22 @@ export class JsonStore {
       db.widgets ??= [];
       db.donations ??= [];
       db.queue ??= [];
-      db.auction ??= { active: false, lots: [], contributions: [] };
+      db.auction ??= defaultAuction();
       db.auction.lots ??= [];
       db.auction.contributions ??= [];
+      db.auction.name ??= 'Аукцион';
+      db.auction.startedAt ??= new Date().toISOString();
+      db.auction.winner ??= null;
+      db.auction.updatedAt ??= new Date().toISOString();
+      db.auction.lots = db.auction.lots.map((lot) => ({
+        ...lot,
+        amount: Number(lot.amount) || 0,
+        favorite: Boolean(lot.favorite),
+        lockedPercentage: lot.lockedPercentage ?? null,
+      }));
+      db.auctionHistory ??= [];
+      db.settings ??= defaultSettings();
+      db.settings.auction ??= defaultSettings().auction;
       db.events ??= [];
       db.integrations ??= [];
       db.users ??= defaultDb().users;
@@ -404,49 +455,112 @@ export class JsonStore {
     return item;
   }
 
-  getAuction(): AuctionState {
+  private auctionLotViews(): { lots: AuctionState['lots']; total: number } {
+    const contributions = this.db.auction.contributions;
     const lots = this.db.auction.lots.map((lot) => {
-      const contributions = this.db.auction.contributions.filter((item) => item.lotId === lot.id);
+      const own = contributions.filter((item) => item.lotId === lot.id);
+      const donationTotal = own.reduce((sum, item) => sum + item.amount, 0);
+      const total = Math.round(((Number(lot.amount) || 0) + donationTotal) * 100) / 100;
+      const byDonor = new Map<string, number>();
+      for (const contribution of own) {
+        const donation = this.getDonation(contribution.donationId);
+        const name = donation?.donorName ?? 'Донат';
+        byDonor.set(name, (byDonor.get(name) ?? 0) + contribution.amount);
+      }
       return {
         ...lot,
-        total: Math.round(contributions.reduce((sum, item) => sum + item.amount, 0) * 100) / 100,
-        count: contributions.length,
+        total,
+        count: own.length,
+        contributors: [...byDonor.entries()]
+          .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+          .sort((a, b) => b.amount - a.amount),
+        chance: 0,
       };
     });
+    const total = Math.round(lots.reduce((sum, lot) => sum + lot.total, 0) * 100) / 100;
+    for (const lot of lots) lot.chance = total > 0 ? (lot.total / total) * 100 : 0;
+    return { lots, total };
+  }
+
+  getAuction(): AuctionState {
+    const { lots, total } = this.auctionLotViews();
     return {
       active: this.db.auction.active,
+      name: this.db.auction.name,
+      startedAt: this.db.auction.startedAt,
       lots,
       contributions: this.db.auction.contributions.map((item) => ({ ...item })),
+      total,
+      winner: this.db.auction.winner,
+      updatedAt: this.db.auction.updatedAt,
     };
   }
 
   setAuctionActive(active: boolean): void {
     this.db.auction.active = active;
+    this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
   }
 
-  createAuctionLot(input: { title: string; description?: string }): AuctionLot {
+  setAuctionName(name: string): void {
+    this.db.auction.name = name.trim() || 'Аукцион';
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+  }
+
+  createAuctionLot(input: { title: string; description?: string; amount?: number; color?: string }): AuctionLot {
     const lot: AuctionLot = {
       id: randomUUID(),
       title: input.title,
       description: input.description ?? '',
       status: 'active',
       createdAt: new Date().toISOString(),
+      amount: Number(input.amount) || 0,
+      favorite: false,
+      lockedPercentage: null,
+      color: input.color,
     };
     this.db.auction.lots.push(lot);
+    this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
     return lot;
   }
 
   updateAuctionLot(
     id: string,
-    patch: { title?: string; description?: string; status?: AuctionLotStatus },
+    patch: {
+      title?: string;
+      description?: string;
+      status?: AuctionLotStatus;
+      amount?: number;
+      favorite?: boolean;
+      lockedPercentage?: number | null;
+      color?: string;
+    },
   ): AuctionLot | undefined {
     const lot = this.db.auction.lots.find((item) => item.id === id);
     if (!lot) return undefined;
     if (typeof patch.title === 'string') lot.title = patch.title;
     if (typeof patch.description === 'string') lot.description = patch.description;
     if (patch.status === 'active' || patch.status === 'closed') lot.status = patch.status;
+    if (typeof patch.amount === 'number' && Number.isFinite(patch.amount)) {
+      lot.amount = Math.max(0, Math.round(patch.amount * 100) / 100);
+    }
+    if (typeof patch.favorite === 'boolean') lot.favorite = patch.favorite;
+    if (patch.lockedPercentage === null || typeof patch.lockedPercentage === 'number') {
+      lot.lockedPercentage = patch.lockedPercentage;
+    }
+    if (typeof patch.color === 'string') lot.color = patch.color;
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+    return lot;
+  }
+
+  addAuctionLotAmount(id: string, amount: number): AuctionLot | undefined {
+    const lot = this.db.auction.lots.find((item) => item.id === id);
+    if (!lot || !Number.isFinite(amount)) return undefined;
+    lot.amount = Math.max(0, Math.round(((Number(lot.amount) || 0) + amount) * 100) / 100);
+    this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
     return lot;
   }
@@ -456,7 +570,10 @@ export class JsonStore {
     this.db.auction.lots = this.db.auction.lots.filter((lot) => lot.id !== id);
     this.db.auction.contributions = this.db.auction.contributions.filter((item) => item.lotId !== id);
     const removed = this.db.auction.lots.length !== before;
-    if (removed) this.saveSoon();
+    if (removed) {
+      this.db.auction.updatedAt = new Date().toISOString();
+      this.saveSoon();
+    }
     return removed;
   }
 
@@ -468,6 +585,8 @@ export class JsonStore {
     const existing = this.db.auction.contributions.find((item) => item.donationId === donationId);
     if (existing) {
       existing.lotId = lotId;
+      existing.amount = donation.amountBase;
+      this.db.auction.updatedAt = new Date().toISOString();
       this.saveSoon();
       return existing;
     }
@@ -480,6 +599,7 @@ export class JsonStore {
       createdAt: new Date().toISOString(),
     };
     this.db.auction.contributions.push(contribution);
+    this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
     return contribution;
   }
@@ -490,8 +610,108 @@ export class JsonStore {
       (item) => !(item.lotId === lotId && item.donationId === donationId),
     );
     const removed = this.db.auction.contributions.length !== before;
+    if (removed) {
+      this.db.auction.updatedAt = new Date().toISOString();
+      this.saveSoon();
+    }
+    return removed;
+  }
+
+  finishAuction(method: 'direct' | 'wheel', winnerLotId?: string): AuctionHistoryEntry {
+    const { lots, total } = this.auctionLotViews();
+    const winnerLot =
+      lots.find((lot) => lot.id === winnerLotId) ??
+      [...lots].sort((a, b) => b.total - a.total)[0] ??
+      null;
+    const winner: AuctionWinner | null = winnerLot
+      ? {
+          lotId: winnerLot.id,
+          title: winnerLot.title,
+          amount: winnerLot.total,
+          chance: winnerLot.chance,
+          contributors: winnerLot.contributors,
+        }
+      : null;
+    const donationCount = this.db.auction.contributions.length;
+    const participants = new Set(
+      lots.flatMap((lot) => lot.contributors.map((contributor) => contributor.name)),
+    ).size;
+    const entry: AuctionHistoryEntry = {
+      id: randomUUID(),
+      name: this.db.auction.name,
+      startedAt: this.db.auction.startedAt,
+      endedAt: new Date().toISOString(),
+      method,
+      total,
+      lotCount: lots.length,
+      donationCount,
+      participantCount: participants,
+      winner,
+      lots,
+    };
+    this.db.auctionHistory.unshift(entry);
+    this.db.auction.winner = winner;
+    this.db.auction.active = false;
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+    return entry;
+  }
+
+  startNewAuction(name?: string): AuctionState {
+    this.db.auction = {
+      ...defaultAuction(),
+      name: name?.trim() || 'Аукцион',
+    };
+    this.saveSoon();
+    return this.getAuction();
+  }
+
+  listAuctionHistory(): AuctionHistoryEntry[] {
+    return this.db.auctionHistory.map((entry) => structuredClone(entry));
+  }
+
+  deleteAuctionHistory(id: string): boolean {
+    const before = this.db.auctionHistory.length;
+    this.db.auctionHistory = this.db.auctionHistory.filter((entry) => entry.id !== id);
+    const removed = this.db.auctionHistory.length !== before;
     if (removed) this.saveSoon();
     return removed;
+  }
+
+  restoreAuctionHistory(id: string): AuctionState | undefined {
+    const entry = this.db.auctionHistory.find((item) => item.id === id);
+    if (!entry) return undefined;
+    this.db.auction = {
+      ...defaultAuction(),
+      name: `${entry.name} · копия`,
+      lots: entry.lots.map((lot) => ({
+        id: randomUUID(),
+        title: lot.title,
+        description: lot.description,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        amount: lot.total,
+        favorite: false,
+        lockedPercentage: null,
+        color: lot.color,
+      })),
+    };
+    this.saveSoon();
+    return this.getAuction();
+  }
+
+  getSettings(): AppSettings {
+    return structuredClone(this.db.settings);
+  }
+
+  updateSettings(patch: Partial<AppSettings>): AppSettings {
+    this.db.settings = {
+      ...this.db.settings,
+      ...patch,
+      auction: { ...this.db.settings.auction, ...(patch.auction ?? {}) },
+    };
+    this.saveSoon();
+    return this.getSettings();
   }
 
   addEvent(widgetId: string, type: string, payload: unknown, widgetName?: string): void {

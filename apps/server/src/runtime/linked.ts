@@ -22,6 +22,17 @@ export function readAppearance(config: Record<string, unknown>): WidgetAppearanc
     glass: number('appearance.glass', 0.55),
     tint: string('appearance.tint', '#17121F'),
     tinted: bool('appearance.tinted', true),
+    opaque: bool('appearance.opaque', false),
+    gradient: bool('appearance.gradient', false),
+    gradientTo: string('appearance.gradientTo', '#2B2340'),
+    backgroundImage: string('appearance.backgroundImage', ''),
+    backgroundImageOpacity: number('appearance.backgroundImageOpacity', 0.35),
+    radius: (() => {
+      const value = getPath(config, 'appearance.radius');
+      return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    })(),
+    borderWidth: number('appearance.borderWidth', 1),
+    borderColor: string('appearance.borderColor', '#FFFFFF'),
   };
 }
 

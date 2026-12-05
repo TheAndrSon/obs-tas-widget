@@ -44,8 +44,8 @@ body.preview-scene {
 }
 
 .glass {
-  background: color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--panel-bg, color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
+  border: var(--panel-border-width, 1px) solid var(--panel-border-color, rgba(255, 255, 255, 0.1));
   box-shadow:
     0 30px 90px rgba(0, 0, 0, 0.5),
     0 0 70px color-mix(in srgb, var(--accent) 12%, transparent),
@@ -65,7 +65,7 @@ body.preview-scene {
 .prize-card {
   width: 920px;
   padding: 34px 44px 40px;
-  border-radius: 36px;
+  border-radius: var(--panel-radius, 36px);
 }
 
 .prize-head {
@@ -138,36 +138,116 @@ body.preview-scene {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: calc(32px * var(--symbol-scale, 1));
+  height: calc(32px * var(--symbol-scale, 1));
   border-radius: 999px;
-  background: color-mix(in srgb, var(--glass-tint) 90%, black);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 17px;
-  opacity: 0.3;
+  background: var(--mark-bg, color-mix(in srgb, var(--glass-tint) 90%, black));
+  border: 1px solid var(--mark-border, rgba(255, 255, 255, 0.12));
+  font-size: calc(17px * var(--symbol-scale, 1));
+  opacity: var(--mark-idle-opacity, 0.3);
   transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .mark img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
+  width: calc(22px * var(--symbol-scale, 1));
+  height: calc(22px * var(--symbol-scale, 1));
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .mark.done {
-  opacity: 1;
+  opacity: var(--mark-done-opacity, 1);
+  background: var(--mark-done-bg, var(--mark-bg));
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
   animation: markRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.mark.burst {
+  animation: markBurst 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .mark::after {
   content: '';
   position: absolute;
-  top: -34px;
+  top: calc(-34px * var(--symbol-scale, 1));
   width: 1px;
-  height: 14px;
-  background: rgba(255, 255, 255, 0.18);
+  height: calc(14px * var(--symbol-scale, 1));
+  background: color-mix(in srgb, var(--tick-color, #fff) calc(var(--tick-opacity, 0.18) * 100%), transparent);
+}
+
+.no-ticks .mark::after {
+  display: none;
+}
+
+.combo {
+  position: absolute;
+  right: 44px;
+  top: 52px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, var(--glass-tint) 65%);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+.combo[hidden] {
+  display: none;
+}
+
+.combo-symbol {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.combo-count {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.combo.pulse {
+  animation: comboPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reward {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: calc(34px * var(--symbol-scale, 1));
+  height: calc(34px * var(--symbol-scale, 1));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 65%, transparent);
+  font-size: calc(18px * var(--symbol-scale, 1));
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: rewardFly var(--reward-duration, 1s) cubic-bezier(0.16, 1, 0.3, 1) var(--reward-delay, 0s) both;
+}
+
+.reward img {
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.reward.pop {
+  animation: rewardPop var(--reward-duration, 1s) cubic-bezier(0.16, 1, 0.3, 1) var(--reward-delay, 0s) both;
+}
+
+.prize-card.flash {
+  animation: cardFlash 0.6s ease-out;
 }
 
 @keyframes markRise {
@@ -181,6 +261,82 @@ body.preview-scene {
   }
 }
 
+@keyframes markBurst {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  35% {
+    transform: translate(-50%, -50%) scale(1.35);
+    box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes comboPulse {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.5;
+  }
+  55% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes rewardFly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -70%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -210%) scale(1.35);
+  }
+}
+
+@keyframes rewardPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+@keyframes cardFlash {
+  0% {
+    box-shadow:
+      0 30px 90px rgba(0, 0, 0, 0.5),
+      0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  40% {
+    box-shadow:
+      0 30px 90px rgba(0, 0, 0, 0.5),
+      0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent),
+      0 0 90px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 30px 90px rgba(0, 0, 0, 0.5),
+      0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fill {
     transition: none;
@@ -189,3 +345,28 @@ body.preview-scene {
     animation: none;
   }
 }
+
+
+/* material panel background */
+.glass {
+  position: relative;
+  isolation: isolate;
+}
+
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--panel-image, none);
+  background-position: center;
+  background-size: cover;
+  opacity: var(--panel-image-opacity, 0.35);
+  pointer-events: none;
+}
+
+.glass.no-bg::after {
+  display: none;
+}
+

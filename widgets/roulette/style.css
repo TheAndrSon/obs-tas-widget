@@ -48,8 +48,8 @@ body.preview-scene {
 }
 
 .glass {
-  background: color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--panel-bg, color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
+  border: var(--panel-border-width, 1px) solid var(--panel-border-color, rgba(255, 255, 255, 0.1));
   box-shadow:
     0 40px 120px rgba(0, 0, 0, 0.55),
     0 0 100px color-mix(in srgb, var(--accent) 18%, transparent),
@@ -113,6 +113,7 @@ body.preview-scene {
   border-radius: 50%;
   display: grid;
   place-items: center;
+  overflow: hidden;
   background: color-mix(in srgb, var(--glass-tint) 92%, black);
   border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
   box-shadow:
@@ -121,6 +122,55 @@ body.preview-scene {
   color: var(--accent);
   font-size: 38px;
   font-weight: 800;
+}
+
+.hub img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.lights {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--light-color, #ffd166);
+  font-size: var(--light-size, 10px);
+  line-height: 1;
+  text-shadow: 0 0 10px var(--light-color, #ffd166);
+  transform-origin: 0 0;
+  animation: lightPulse 1.8s ease-in-out infinite;
+}
+
+.light.bulb {
+  width: calc(var(--light-size, 10px) * 1.7);
+  height: calc(var(--light-size, 10px) * 1.7);
+  background: var(--light-color, #ffd166);
+  box-shadow: 0 0 12px var(--light-color, #ffd166);
+  transform-origin: center;
+}
+
+@keyframes lightPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    filter: brightness(0.9);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
 }
 
 .result {
@@ -177,3 +227,28 @@ body.preview-scene {
     transition: none;
   }
 }
+
+
+/* material panel background */
+.glass {
+  position: relative;
+  isolation: isolate;
+}
+
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--panel-image, none);
+  background-position: center;
+  background-size: cover;
+  opacity: var(--panel-image-opacity, 0.35);
+  pointer-events: none;
+}
+
+.glass.no-bg::after {
+  display: none;
+}
+

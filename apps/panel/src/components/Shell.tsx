@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Gavel, History, LayoutDashboard, LayoutGrid, Monitor, Moon, Plug, Settings, Sun } from 'lucide-react';
+import { Disc3, Gavel, Gamepad2, History, LayoutDashboard, LayoutGrid, Monitor, Moon, Plug, Settings, Sun } from 'lucide-react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
 
@@ -51,6 +51,20 @@ export function Shell() {
           >
             <Gavel size={18} />
             <span>Аукцион</span>
+          </NavLink>
+          <NavLink
+            to="/wheel"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Disc3 size={18} />
+            <span>Колесо удачи</span>
+          </NavLink>
+          <NavLink
+            to="/slovotron"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Gamepad2 size={18} />
+            <span>Словотрон</span>
           </NavLink>
           <NavLink
             to="/integrations"
@@ -124,6 +138,20 @@ export function Shell() {
         >
           <Gavel size={22} />
           <span>Аукцион</span>
+        </NavLink>
+        <NavLink
+          to="/wheel"
+          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
+        >
+          <Disc3 size={22} />
+          <span>Колесо</span>
+        </NavLink>
+        <NavLink
+          to="/slovotron"
+          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
+        >
+          <Gamepad2 size={22} />
+          <span>Словотрон</span>
         </NavLink>
         <NavLink
           to="/integrations"

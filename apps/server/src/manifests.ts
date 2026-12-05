@@ -12,7 +12,7 @@ export async function loadManifests(widgetsDir: string): Promise<Map<string, Wid
   }
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || entry.name === 'shared') continue;
     const file = path.join(widgetsDir, entry.name, 'widget.json');
     try {
       const raw = await readFile(file, 'utf8');

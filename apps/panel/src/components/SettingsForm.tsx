@@ -13,12 +13,16 @@ import { TasksEditor } from './TasksEditor';
 
 const GROUP_TITLES: Record<string, string> = {
   source: 'Источник',
+  donations: 'Донаты',
   label: 'Подпись',
   timer: 'Таймер',
   price: 'Цена и расписание',
   goal: 'Полоска донатов',
   prize: 'Призовая полоска',
+  mode: 'Режим колеса',
+  format: 'Формат прокрутки',
   roulette: 'Рулетка',
+  wheel: 'Оформление колеса',
   spin: 'Прокрут',
   tasks: 'Задания',
   queue: 'Очередь',
@@ -29,12 +33,16 @@ const GROUP_TITLES: Record<string, string> = {
 
 const GROUP_ORDER = [
   'source',
+  'donations',
   'label',
   'timer',
   'price',
   'goal',
   'prize',
+  'mode',
+  'format',
   'roulette',
+  'wheel',
   'spin',
   'tasks',
   'queue',
@@ -85,6 +93,16 @@ export function SettingsForm({
       ([a], [b]) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99),
     );
   }, [manifest.settings, visibleGroups]);
+
+  const validationMessage = useMemo(() => {
+    if (manifest.id !== 'prize-bar') return '';
+    const interval = Number(getPath(draft, 'prize.interval') ?? 0);
+    const max = Number(getPath(draft, 'prize.max') ?? 0);
+    if (Number.isFinite(interval) && Number.isFinite(max) && interval > max) {
+      return 'Интервал сегмента не может быть больше шкалы полоски.';
+    }
+    return '';
+  }, [draft, manifest.id]);
 
   const setValue = (path: string, value: unknown) => {
     setDraft((current) => {
@@ -253,9 +271,9 @@ export function SettingsForm({
 
       <div className="form-actions">
         <span className={`save-hint ${dirty ? 'visible' : ''}`}>
-          {dirty ? 'Есть несохранённые изменения' : 'Всё сохранено'}
+          {validationMessage || (dirty ? 'Есть несохранённые изменения' : 'Всё сохранено')}
         </span>
-        <Button type="submit" variant="primary" loading={saving} disabled={!dirty}>
+        <Button type="submit" variant="primary" loading={saving} disabled={!dirty || Boolean(validationMessage)}>
           Сохранить
         </Button>
       </div>

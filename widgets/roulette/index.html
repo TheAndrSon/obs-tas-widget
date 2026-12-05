@@ -14,14 +14,15 @@
     <div class="stage" id="stage">
       <div class="roulette-card glass" id="card">
         <div class="wheel-wrap">
+          <div class="lights" id="lights"></div>
           <div class="pointer"></div>
           <div class="wheel" id="wheel">
             <svg id="wheelSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
           </div>
-          <div class="hub">W</div>
+          <div class="hub" id="hub"><span id="hubMark">W</span><img id="hubImage" alt="" hidden /></div>
         </div>
         <div class="result" id="result" hidden>
-          <span class="result-label">Выпало</span>
+          <span class="result-label" id="resultLabel">Выпало</span>
           <strong id="resultText"></strong>
         </div>
       </div>

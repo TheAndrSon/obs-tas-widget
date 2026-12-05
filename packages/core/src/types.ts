@@ -102,6 +102,14 @@ export type WidgetAppearance = {
   glass: number;
   tint: string;
   tinted: boolean;
+  opaque?: boolean;
+  gradient?: boolean;
+  gradientTo?: string;
+  backgroundImage?: string;
+  backgroundImageOpacity?: number;
+  radius?: number;
+  borderWidth?: number;
+  borderColor?: string;
 };
 
 export type TimerPublicState = {
@@ -158,6 +166,22 @@ export type PrizeBarState = {
   fillDuration: number;
   symbol: string;
   imageUrl: string;
+  symbolScale: number;
+  showTicks: boolean;
+  tickColor: string;
+  tickOpacity: number;
+  markStyle: 'glass' | 'accent' | 'custom';
+  markColor: string;
+  markBorderColor: string;
+  markOpacity: number;
+  markDoneFill: boolean;
+  dimMode: 'unpassed' | 'passed' | 'none';
+  rewardEffect: boolean;
+  rewardDuration: number;
+  rewardFly: boolean;
+  combo: boolean;
+  flashBar: boolean;
+  pulseMarks: boolean;
   active: boolean;
   currency: string;
   panelBackground: boolean;
@@ -166,9 +190,23 @@ export type PrizeBarState = {
 
 export type RouletteState = {
   tasks: SpinTask[];
+  colors: string[];
+  mode: 'tasks' | 'auction';
+  format: 'normal' | 'dropout';
   pending: number;
   spinning: boolean;
   lastWinner: string | null;
+  winner: string | null;
+  eliminated: string | null;
+  centerImage: string;
+  palette: string;
+  lights: {
+    enabled: boolean;
+    symbol: string;
+    count: number;
+    size: number;
+    color: string;
+  };
   panelBackground: boolean;
   appearance: WidgetAppearance;
 };
@@ -237,6 +275,10 @@ export type AuctionLot = {
   description: string;
   status: AuctionLotStatus;
   createdAt: string;
+  amount?: number;
+  favorite?: boolean;
+  lockedPercentage?: number | null;
+  color?: string;
 };
 
 export type AuctionContribution = {
@@ -247,13 +289,60 @@ export type AuctionContribution = {
   createdAt: string;
 };
 
+export type AuctionContributor = {
+  name: string;
+  amount: number;
+};
+
 export type AuctionLotView = AuctionLot & {
   total: number;
   count: number;
+  contributors: AuctionContributor[];
+  chance: number;
+};
+
+export type AuctionWinner = {
+  lotId: string;
+  title: string;
+  amount: number;
+  chance: number;
+  contributors: AuctionContributor[];
 };
 
 export type AuctionState = {
   active: boolean;
+  name: string;
+  startedAt: string;
   lots: AuctionLotView[];
   contributions: AuctionContribution[];
+  total: number;
+  winner: AuctionWinner | null;
+  updatedAt: string;
+};
+
+export type AuctionHistoryEntry = {
+  id: string;
+  name: string;
+  startedAt: string;
+  endedAt: string;
+  method: 'direct' | 'wheel';
+  total: number;
+  lotCount: number;
+  donationCount: number;
+  participantCount: number;
+  winner: AuctionWinner | null;
+  lots: AuctionLotView[];
+};
+
+export type AppSettings = {
+  auction: {
+    showChances: boolean;
+    showContributors: boolean;
+    hideAmounts: boolean;
+    showTotal: boolean;
+    defaultLotAmount: number;
+    backgroundImage: string;
+    backgroundOpacity: number;
+    backgroundBlur: number;
+  };
 };

@@ -1,4 +1,6 @@
-type Appearance = { accent: string; text: string; glass: number; tint: string; tinted: boolean };
+import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+
+type Appearance = PanelAppearance;
 
 type State = {
   raised: number;
@@ -9,6 +11,22 @@ type State = {
   fillDuration: number;
   symbol: string;
   imageUrl: string;
+  symbolScale: number;
+  showTicks: boolean;
+  tickColor: string;
+  tickOpacity: number;
+  markStyle: 'glass' | 'accent' | 'custom';
+  markColor: string;
+  markBorderColor: string;
+  markOpacity: number;
+  markDoneFill: boolean;
+  dimMode: 'unpassed' | 'passed' | 'none';
+  rewardEffect: boolean;
+  rewardDuration: number;
+  rewardFly: boolean;
+  combo: boolean;
+  flashBar: boolean;
+  pulseMarks: boolean;
   active: boolean;
   currency: string;
   panelBackground: boolean;
@@ -33,12 +51,18 @@ const value = document.getElementById('value')!;
 const ghost = document.getElementById('ghost')!;
 const fill = document.getElementById('fill')!;
 const marksEl = document.getElementById('marks')!;
+const comboEl = document.getElementById('combo')!;
+const comboSymbol = document.getElementById('comboSymbol')!;
+const comboCount = document.getElementById('comboCount')!;
 
 if (sceneBackdrop) document.body.classList.add('preview-scene');
 
 let state: State | null = null;
 let marksKey = '';
 let firstPaint = true;
+let comboTimer: number | null = null;
+let comboValue = 0;
+let flashTimer: number | null = null;
 
 function symbol(code: string): string {
   return SYMBOLS[code.toUpperCase()] ?? code.toUpperCase();
@@ -48,20 +72,45 @@ function formatAmount(amount: number): string {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(amount);
 }
 
-function applyAppearance(appearance: Appearance): void {
+function applyAppearance(next: State): void {
+  applyPanelAppearance(next.appearance, { radius: 36 });
   const root = document.documentElement.style;
-  const glass = Math.min(1, Math.max(0, appearance.glass ?? 0.55));
-  const tinted = appearance.tinted !== false;
-  root.setProperty('--accent', appearance.accent || '#A78BFA');
-  root.setProperty('--text', appearance.text || '#F2EDE7');
-  root.setProperty('--glass-alpha', String(tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16));
-  root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
-  root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
+  root.setProperty('--symbol-scale', String(next.symbolScale));
+  root.setProperty('--tick-color', next.tickColor);
+  root.setProperty('--tick-opacity', String(next.tickOpacity));
+  root.setProperty(
+    '--mark-idle-opacity',
+    next.dimMode === 'unpassed' ? String(next.markOpacity) : '1',
+  );
+  root.setProperty(
+    '--mark-done-opacity',
+    next.dimMode === 'passed' ? String(next.markOpacity) : '1',
+  );
+
+  if (next.markStyle === 'accent') {
+    root.setProperty('--mark-bg', 'color-mix(in srgb, var(--accent) 24%, transparent)');
+    root.setProperty('--mark-border', 'color-mix(in srgb, var(--accent) 65%, transparent)');
+    root.setProperty('--mark-done-bg', next.markDoneFill ? 'color-mix(in srgb, var(--accent) 42%, transparent)' : 'var(--mark-bg)');
+  } else if (next.markStyle === 'custom') {
+    root.setProperty('--mark-bg', `color-mix(in srgb, ${next.markColor} 24%, transparent)`);
+    root.setProperty('--mark-border', `color-mix(in srgb, ${next.markBorderColor} 65%, transparent)`);
+    root.setProperty(
+      '--mark-done-bg',
+      next.markDoneFill ? `color-mix(in srgb, ${next.markColor} 42%, transparent)` : 'var(--mark-bg)',
+    );
+  } else {
+    root.setProperty('--mark-bg', 'color-mix(in srgb, var(--glass-tint) 90%, black)');
+    root.setProperty('--mark-border', 'rgba(255, 255, 255, 0.12)');
+    root.setProperty(
+      '--mark-done-bg',
+      next.markDoneFill ? 'color-mix(in srgb, var(--accent) 38%, transparent)' : 'var(--mark-bg)',
+    );
+  }
 }
 
 function buildMarks(next: State): void {
   const count = Math.max(1, Math.min(40, Math.floor(next.max / next.interval)));
-  const key = `${count}:${next.symbol}:${next.imageUrl}:${next.passed}`;
+  const key = `${count}:${next.symbol}:${next.imageUrl}:${next.symbolScale}`;
   if (key === marksKey) {
     for (const mark of marksEl.children) {
       const index = Number((mark as HTMLElement).dataset.index);
@@ -89,17 +138,84 @@ function buildMarks(next: State): void {
   }
 }
 
+function spawnReward(index: number, next: State, delay: number): void {
+  const mark = marksEl.querySelector<HTMLElement>(`[data-index="${index}"]`);
+  if (!mark) return;
+  const cardRect = card.getBoundingClientRect();
+  const markRect = mark.getBoundingClientRect();
+  const reward = document.createElement('span');
+  reward.className = `reward ${next.rewardFly ? 'fly' : 'pop'}`;
+  reward.style.left = `${markRect.left - cardRect.left + markRect.width / 2}px`;
+  reward.style.top = `${markRect.top - cardRect.top + markRect.height / 2}px`;
+  reward.style.setProperty('--reward-duration', `${next.rewardDuration}s`);
+  reward.style.setProperty('--reward-delay', `${delay}s`);
+  if (next.imageUrl) {
+    const img = document.createElement('img');
+    img.src = next.imageUrl;
+    img.alt = '';
+    reward.appendChild(img);
+  } else {
+    reward.textContent = next.symbol;
+  }
+  card.appendChild(reward);
+  window.setTimeout(() => reward.remove(), (next.rewardDuration + delay) * 1000 + 300);
+}
+
+function showCombo(next: State, delta: number): void {
+  if (!next.combo || delta <= 0) return;
+  if (comboEl.hidden) comboValue = 0;
+  comboValue += delta;
+  comboSymbol.textContent = next.symbol;
+  comboCount.textContent = `x${comboValue}`;
+  comboEl.hidden = false;
+  comboEl.classList.remove('pulse');
+  void comboEl.offsetWidth;
+  comboEl.classList.add('pulse');
+  if (comboTimer) window.clearTimeout(comboTimer);
+  comboTimer = window.setTimeout(
+    () => {
+      comboEl.hidden = true;
+      comboValue = 0;
+    },
+    (next.fillDuration + next.rewardDuration) * 1000,
+  );
+}
+
+function triggerReward(next: State, previousPassed: number): void {
+  const delta = next.passed - previousPassed;
+  if (delta <= 0) return;
+  if (next.rewardEffect) {
+    for (let index = previousPassed + 1; index <= next.passed; index += 1) {
+      const mark = marksEl.querySelector<HTMLElement>(`[data-index="${index}"]`);
+      if (mark && next.pulseMarks) {
+        mark.classList.add('burst');
+        window.setTimeout(() => mark.classList.remove('burst'), next.rewardDuration * 1000);
+      }
+      spawnReward(index, next, Math.min(0.35, (index - previousPassed - 1) * 0.12));
+    }
+  }
+  if (next.flashBar) {
+    card.classList.add('flash');
+    if (flashTimer) window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => card.classList.remove('flash'), next.rewardDuration * 1000);
+  }
+  showCombo(next, delta);
+}
+
 function render(next: State): void {
+  const previousPassed = state?.passed ?? next.passed;
   state = next;
-  applyAppearance(next.appearance);
+  applyAppearance(next);
   const pct = Math.min(100, (next.raised / next.max) * 100);
   value.textContent = `${formatAmount(next.raised)} / ${formatAmount(next.max)} ${symbol(next.currency)}`;
   ghost.style.width = `${pct}%`;
   fill.style.transitionDuration = firstPaint ? '0ms' : `${next.fillDuration}s`;
   fill.style.width = `${pct}%`;
-  firstPaint = false;
   buildMarks(next);
   card.classList.toggle('no-bg', !next.panelBackground);
+  card.classList.toggle('no-ticks', !next.showTicks);
+  if (!firstPaint) triggerReward(next, previousPassed);
+  firstPaint = false;
 }
 
 function fit(): void {
@@ -118,6 +234,22 @@ const PREVIEW_STATE: State = {
   fillDuration: 3,
   symbol: '⭐',
   imageUrl: '',
+  symbolScale: 1,
+  showTicks: true,
+  tickColor: '#FFFFFF',
+  tickOpacity: 0.18,
+  markStyle: 'glass',
+  markColor: '#A78BFA',
+  markBorderColor: '#A78BFA',
+  markOpacity: 0.32,
+  markDoneFill: true,
+  dimMode: 'unpassed',
+  rewardEffect: true,
+  rewardDuration: 1,
+  rewardFly: true,
+  combo: true,
+  flashBar: true,
+  pulseMarks: true,
   active: true,
   currency: 'RUB',
   panelBackground: true,
@@ -156,8 +288,7 @@ if (isPreview) {
   render(PREVIEW_STATE);
   let demo = { ...PREVIEW_STATE };
   window.setInterval(() => {
-    const nextRaised =
-      demo.raised + demo.interval > demo.max ? 0 : demo.raised + demo.interval;
+    const nextRaised = demo.raised + demo.interval > demo.max ? 0 : demo.raised + demo.interval;
     demo = {
       ...demo,
       raised: nextRaised,
@@ -173,24 +304,61 @@ window.addEventListener('message', (event) => {
   const data = event.data as {
     type?: string;
     config?: {
-      prize?: { interval?: number; max?: number; symbol?: string; imageUrl?: string; fillDuration?: number };
-      appearance?: Appearance & { background?: boolean };
+      prize?: { interval?: number; max?: number; fillDuration?: number };
+      appearance?: Appearance & {
+        background?: boolean;
+        symbol?: string;
+        imageUrl?: string;
+        symbolScale?: number;
+        showTicks?: boolean;
+        tickColor?: string;
+        tickOpacity?: number;
+        markStyle?: State['markStyle'];
+        markColor?: string;
+        markBorderColor?: string;
+        markOpacity?: number;
+        markDoneFill?: boolean;
+        dimMode?: State['dimMode'];
+        rewardEffect?: boolean;
+        rewardDuration?: number;
+        rewardFly?: boolean;
+        combo?: boolean;
+        flashBar?: boolean;
+        pulseMarks?: boolean;
+      };
     };
   };
   if (data?.type !== 'preview-config' || !data.config) return;
   const base = state ?? PREVIEW_STATE;
   const interval = Number(data.config.prize?.interval ?? base.interval) || base.interval;
-  const max = Number(data.config.prize?.max ?? base.max) || base.max;
+  const max = Math.max(interval, Number(data.config.prize?.max ?? base.max) || base.max);
   const raised = base.raised;
+  const appearance = data.config.appearance ?? {};
   render({
     ...base,
     interval,
     max,
     passed: Math.floor(raised / interval),
-    symbol: data.config.prize?.symbol ?? base.symbol,
-    imageUrl: data.config.prize?.imageUrl ?? base.imageUrl,
     fillDuration: Number(data.config.prize?.fillDuration ?? base.fillDuration) || base.fillDuration,
-    panelBackground: data.config.appearance?.background !== false,
-    appearance: data.config.appearance ?? base.appearance,
+    symbol: appearance.symbol ?? base.symbol,
+    imageUrl: appearance.imageUrl ?? base.imageUrl,
+    symbolScale: Number(appearance.symbolScale ?? base.symbolScale),
+    showTicks: appearance.showTicks ?? base.showTicks,
+    tickColor: appearance.tickColor ?? base.tickColor,
+    tickOpacity: Number(appearance.tickOpacity ?? base.tickOpacity),
+    markStyle: appearance.markStyle ?? base.markStyle,
+    markColor: appearance.markColor ?? base.markColor,
+    markBorderColor: appearance.markBorderColor ?? base.markBorderColor,
+    markOpacity: Number(appearance.markOpacity ?? base.markOpacity),
+    markDoneFill: appearance.markDoneFill ?? base.markDoneFill,
+    dimMode: appearance.dimMode ?? base.dimMode,
+    rewardEffect: appearance.rewardEffect ?? base.rewardEffect,
+    rewardDuration: Number(appearance.rewardDuration ?? base.rewardDuration),
+    rewardFly: appearance.rewardFly ?? base.rewardFly,
+    combo: appearance.combo ?? base.combo,
+    flashBar: appearance.flashBar ?? base.flashBar,
+    pulseMarks: appearance.pulseMarks ?? base.pulseMarks,
+    panelBackground: appearance.background !== false,
+    appearance: { ...base.appearance, ...appearance },
   });
 });

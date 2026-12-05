@@ -1,18 +1,10 @@
-type Appearance = { accent: string; text: string; glass: number; tint: string; tinted: boolean };
+import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 
-type SpinTask = { id: string; label: string; weight: number };
-
-type State = {
-  tasks: SpinTask[];
-  pending: number;
-  spinning: boolean;
-  lastWinner: string | null;
-  panelBackground: boolean;
-  appearance: Appearance;
-};
+type Appearance = PanelAppearance;
 
 const isPreview = location.pathname.startsWith('/preview/');
 const sceneBackdrop = isPreview || new URLSearchParams(location.search).get('scene') === '1';
+const alwaysVisible = new URLSearchParams(location.search).get('always') === '1';
 const demoMode = isPreview || new URLSearchParams(location.search).get('demo') === '1';
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 
@@ -21,9 +13,14 @@ const card = document.getElementById('card')!;
 const wheel = document.getElementById('wheel')!;
 const svg = document.getElementById('wheelSvg') as unknown as SVGSVGElement;
 const result = document.getElementById('result')!;
+const resultLabel = document.getElementById('resultLabel')!;
 const resultText = document.getElementById('resultText')!;
+const lightsEl = document.getElementById('lights')!;
+const hubMark = document.getElementById('hubMark')!;
+const hubImage = document.getElementById('hubImage') as HTMLImageElement;
 
 if (sceneBackdrop) document.body.classList.add('preview-scene');
+if (alwaysVisible) stage.classList.add('show');
 
 let state: State | null = null;
 let rotation = 0;
@@ -31,18 +28,18 @@ let tasksKey = '';
 let resultTimer: number | null = null;
 let hideTimer: number | null = null;
 let demoStarted = false;
+let lastRemaining = 0;
 
 const COLORS = ['#7c5cfc', '#2b2340', '#9a7cff', '#1d1926', '#5b3fd1', '#3a3150', '#b9a4ff', '#221d2c'];
 
+function randomFloat(): number {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return (buffer[0] ?? 0) / 2 ** 32;
+}
+
 function applyAppearance(appearance: Appearance): void {
-  const root = document.documentElement.style;
-  const glass = Math.min(1, Math.max(0, appearance.glass ?? 0.55));
-  const tinted = appearance.tinted !== false;
-  root.setProperty('--accent', appearance.accent || '#A78BFA');
-  root.setProperty('--text', appearance.text || '#F2EDE7');
-  root.setProperty('--glass-alpha', String(tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16));
-  root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
-  root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
+  applyPanelAppearance(appearance);
 }
 
 function point(angle: number, radius: number): { x: number; y: number } {
@@ -50,8 +47,8 @@ function point(angle: number, radius: number): { x: number; y: number } {
   return { x: 200 + radius * Math.cos(radians), y: 200 + radius * Math.sin(radians) };
 }
 
-function buildWheel(tasks: SpinTask[], appearance: Appearance): void {
-  const key = tasks.map((task) => `${task.id}:${task.label}`).join('|');
+function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance): void {
+  const key = tasks.map((task, index) => `${task.id}:${task.label}:${colors[index] ?? ''}`).join('|');
   if (key === tasksKey) return;
   tasksKey = key;
   svg.innerHTML = '';
@@ -67,6 +64,7 @@ function buildWheel(tasks: SpinTask[], appearance: Appearance): void {
     return;
   }
 
+  const total = tasks.reduce((sum, task) => sum + Math.max(0, task.weight), 0) || 1;
   const slice = 360 / count;
   const radius = 190;
   for (let index = 0; index < count; index += 1) {
@@ -75,17 +73,7 @@ function buildWheel(tasks: SpinTask[], appearance: Appearance): void {
     const mid = start + slice / 2;
     const p1 = point(start, radius);
     const p2 = point(end, radius);
-
-    let fill: string;
-    if (count === 1) {
-      fill = COLORS[0]!;
-    } else {
-      const paletteIndex = Math.floor(index / 2);
-      fill =
-        index % 2 === 0
-          ? COLORS[paletteIndex % COLORS.length]!
-          : COLORS[(4 + paletteIndex) % COLORS.length]!;
-    }
+    const fill = colors[index] ?? COLORS[index % COLORS.length]!;
 
     if (count === 1) {
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -107,20 +95,56 @@ function buildWheel(tasks: SpinTask[], appearance: Appearance): void {
       svg.appendChild(path);
     }
 
-    const labelPoint = point(mid, 122);
+    const task = tasks[index]!;
+    const percent = Math.round((Math.max(0, task.weight) / total) * 100);
+    const labelPoint = point(mid, 118);
     let labelRotation = mid;
     if (mid > 90 && mid < 270) labelRotation += 180;
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     text.setAttribute('x', String(labelPoint.x));
     text.setAttribute('y', String(labelPoint.y));
     text.setAttribute('fill', appearance.text || '#F2EDE7');
-    text.setAttribute('font-size', count > 8 ? '11' : '13');
+    text.setAttribute('font-size', count > 10 ? '9' : count > 6 ? '11' : '13');
     text.setAttribute('font-weight', '600');
     text.setAttribute('text-anchor', 'middle');
     text.setAttribute('dominant-baseline', 'middle');
     text.setAttribute('transform', `rotate(${labelRotation}, ${labelPoint.x}, ${labelPoint.y})`);
-    text.textContent = tasks[index]!.label.length > 18 ? `${tasks[index]!.label.slice(0, 17)}…` : tasks[index]!.label;
+    const short = task.label.length > 18 ? `${task.label.slice(0, 17)}…` : task.label;
+    text.textContent = `${short} · ${percent}%`;
     svg.appendChild(text);
+  }
+}
+
+function buildLights(lights: Lights): void {
+  lightsEl.innerHTML = '';
+  lightsEl.style.setProperty('--light-color', lights.color);
+  lightsEl.style.setProperty('--light-size', `${lights.size}px`);
+  if (!lights.enabled) return;
+  const count = Math.max(0, Math.min(48, Math.round(lights.count)));
+  const radius = 320;
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index * 360) / count - 90;
+    const radians = (angle * Math.PI) / 180;
+    const light = document.createElement('span');
+    light.className = `light ${lights.symbol === 'bulb' ? 'bulb' : ''}`;
+    light.style.left = `calc(50% + ${Math.cos(radians) * radius}px)`;
+    light.style.top = `calc(50% + ${Math.sin(radians) * radius}px)`;
+    light.style.transform = 'translate(-50%, -50%)';
+    light.style.animationDelay = `${(index % 6) * 0.12}s`;
+    light.textContent = lights.symbol === 'bulb' ? '' : lights.symbol;
+    lightsEl.appendChild(light);
+  }
+}
+
+function updateHub(centerImage: string): void {
+  if (centerImage) {
+    hubImage.src = centerImage;
+    hubImage.hidden = false;
+    hubMark.hidden = true;
+  } else {
+    hubImage.hidden = true;
+    hubImage.removeAttribute('src');
+    hubMark.hidden = false;
   }
 }
 
@@ -131,29 +155,49 @@ function clearTimers(): void {
   hideTimer = null;
 }
 
-function spin(tasks: SpinTask[], winnerIndex: number, duration: number, hold: number, appearance: Appearance): void {
+function spin(
+  tasks: SpinTask[],
+  colors: string[],
+  winnerIndex: number,
+  duration: number,
+  hold: number,
+  appearance: Appearance,
+  remaining: number,
+  format: 'normal' | 'dropout',
+  eliminated: string | null,
+  finalWinner: string | null,
+): void {
   if (tasks.length === 0) return;
-  buildWheel(tasks, appearance);
+  buildWheel(tasks, colors, appearance);
   clearTimers();
+  lastRemaining = remaining;
   result.hidden = true;
   stage.classList.add('show');
 
   const slice = 360 / tasks.length;
   const current = ((rotation % 360) + 360) % 360;
-  const target = (-(winnerIndex + 0.5) * slice) % 360;
+  const jitter = (randomFloat() - 0.5) * 0.84;
+  const target = (-(winnerIndex + 0.5 + jitter) * slice) % 360;
   const delta = ((target - current) % 360 + 360) % 360;
   rotation += 360 * 6 + delta;
   wheel.style.transitionDuration = `${duration}ms`;
   wheel.style.transform = `rotate(${rotation}deg)`;
 
   resultTimer = window.setTimeout(() => {
-    resultText.textContent = tasks[winnerIndex]?.label ?? '';
+    if (format === 'dropout') {
+      resultLabel.textContent = finalWinner ? 'Победитель' : 'Выбыл';
+      resultText.textContent = finalWinner ?? eliminated ?? tasks[winnerIndex]?.label ?? '';
+    } else {
+      resultLabel.textContent = 'Выпало';
+      resultText.textContent = tasks[winnerIndex]?.label ?? '';
+    }
     result.hidden = false;
   }, duration);
 
   hideTimer = window.setTimeout(() => {
-    stage.classList.remove('show');
     result.hidden = true;
+    const more = lastRemaining > 0 || (state?.pending ?? 0) > 0;
+    if (!more && !alwaysVisible) stage.classList.remove('show');
   }, duration + Math.max(800, hold));
 }
 
@@ -163,26 +207,37 @@ function startDemo(): void {
   stage.classList.add('show');
   window.setTimeout(() => {
     if (!state) return;
-    spin(state.tasks, 0, 5000, 3000, state.appearance);
+    spin(state.tasks, state.colors, 0, 5000, 3000, state.appearance, 0, 'normal', null, null);
   }, 1200);
   window.setInterval(() => {
     if (!state || state.tasks.length === 0) return;
     spin(
       state.tasks,
-      Math.floor(Math.random() * state.tasks.length),
+      state.colors,
+      Math.floor(randomFloat() * state.tasks.length),
       5000,
       3000,
       state.appearance,
+      0,
+      'normal',
+      null,
+      null,
     );
   }, 11000);
 }
 
 function render(next: State): void {
+  const previousTasks = state?.tasks.map((task) => task.id).join('|') ?? '';
   state = next;
   applyAppearance(next.appearance);
   card.classList.toggle('no-bg', !next.panelBackground);
-  buildWheel(next.tasks, next.appearance);
+  buildWheel(next.tasks, next.colors, next.appearance);
+  buildLights(next.lights);
+  updateHub(next.centerImage);
+  if (alwaysVisible) stage.classList.add('show');
   if (demoMode) startDemo();
+  const nextTasks = next.tasks.map((task) => task.id).join('|');
+  if (previousTasks && previousTasks !== nextTasks) tasksKey = '';
 }
 
 function fit(): void {
@@ -203,9 +258,17 @@ const PREVIEW_TASKS: SpinTask[] = [
 
 const PREVIEW_STATE: State = {
   tasks: PREVIEW_TASKS,
+  colors: COLORS.slice(0, PREVIEW_TASKS.length),
+  mode: 'tasks',
+  format: 'normal',
   pending: 0,
   spinning: false,
   lastWinner: null,
+  winner: null,
+  eliminated: null,
+  centerImage: '',
+  palette: 'violet',
+  lights: { enabled: true, symbol: '★', count: 18, size: 10, color: '#FFD166' },
   panelBackground: true,
   appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55, tint: '#17121F', tinted: true },
 };
@@ -230,15 +293,30 @@ function connect(): void {
       } else if (message.type === 'event') {
         const payload = message.payload as {
           kind: string;
-          data?: { tasks: SpinTask[]; winnerIndex: number; duration: number; hold: number };
+          data?: {
+            tasks: SpinTask[];
+            colors?: string[];
+            winnerIndex: number;
+            duration: number;
+            hold: number;
+            remaining?: number;
+            format?: 'normal' | 'dropout';
+            eliminated?: string | null;
+            finalWinner?: string | null;
+          };
         };
         if (payload.kind === 'spin' && payload.data) {
           spin(
             payload.data.tasks,
+            payload.data.colors ?? COLORS.slice(0, payload.data.tasks.length),
             payload.data.winnerIndex,
             payload.data.duration,
             payload.data.hold,
             state?.appearance ?? PREVIEW_STATE.appearance,
+            payload.data.remaining ?? 0,
+            payload.data.format ?? 'normal',
+            payload.data.eliminated ?? null,
+            payload.data.finalWinner ?? null,
           );
         }
       }
@@ -264,16 +342,40 @@ window.addEventListener('message', (event) => {
     type?: string;
     config?: {
       tasks?: SpinTask[];
+      mode?: State['mode'];
+      format?: State['format'];
+      wheel?: {
+        palette?: string;
+        centerImage?: string;
+        lightsEnabled?: boolean;
+        lightSymbol?: string;
+        lightCount?: number;
+        lightSize?: number;
+        lightColor?: string;
+      };
       appearance?: Appearance & { background?: boolean };
     };
   };
   if (data?.type !== 'preview-config' || !data.config) return;
   const base = state ?? PREVIEW_STATE;
   const tasks = Array.isArray(data.config.tasks) ? data.config.tasks : base.tasks;
+  const palette = data.config.wheel?.palette ?? base.palette;
   tasksKey = '';
   render({
     ...base,
     tasks,
+    mode: data.config.mode ?? base.mode,
+    format: data.config.format ?? base.format,
+    centerImage: data.config.wheel?.centerImage ?? base.centerImage,
+    palette,
+    lights: {
+      enabled: data.config.wheel?.lightsEnabled ?? base.lights.enabled,
+      symbol: data.config.wheel?.lightSymbol ?? base.lights.symbol,
+      count: Number(data.config.wheel?.lightCount ?? base.lights.count),
+      size: Number(data.config.wheel?.lightSize ?? base.lights.size),
+      color: data.config.wheel?.lightColor ?? base.lights.color,
+    },
+    colors: base.colors,
     panelBackground: data.config.appearance?.background !== false,
     appearance: data.config.appearance ?? base.appearance,
   });

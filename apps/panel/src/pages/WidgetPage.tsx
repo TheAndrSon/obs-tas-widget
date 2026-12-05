@@ -22,6 +22,7 @@ import {
 import {
   formatMoney,
   formatTimer,
+  getPath,
   type GoalBarState,
   type PriceTagState,
   type PrizeBarState,
@@ -50,14 +51,14 @@ import {
 type View = 'menu' | 'logic' | 'design' | 'donations' | 'queue';
 
 const LOGIC_GROUPS: Record<string, string[]> = {
-  'donate-timer': ['timer', 'price', 'goal', 'messages'],
+  'donate-timer': ['donations', 'timer', 'price', 'goal', 'messages'],
   'price-tag': ['source', 'label'],
-  'goal-bar': ['source', 'goal'],
-  'prize-bar': ['source', 'roulette', 'prize'],
-  roulette: ['tasks', 'spin'],
+  'goal-bar': ['donations', 'source', 'goal'],
+  'prize-bar': ['donations', 'source', 'roulette', 'prize'],
+  roulette: ['mode', 'format', 'tasks', 'spin'],
   queue: ['roulette', 'queue'],
 };
-const DESIGN_GROUPS = ['appearance'];
+const DESIGN_GROUPS = ['appearance', 'wheel'];
 
 const PREVIEW_DONATIONS = [
   { donationId: 'preview-1', name: 'Nikita', amount: 500, currency: 'RUB', seconds: 600, counted: true },
@@ -158,8 +159,33 @@ export default function WidgetPage() {
     }
   };
 
-  const saveSettings = async (config: Record<string, unknown>) => {
-    setSaving(true);
+  const resetDonations = async () => {
+    if (!detail) return;
+    const sourceId =
+      detail.type === 'donate-timer'
+        ? detail.id
+        : String(getPath(detail.config, 'source.widgetId') ?? '');
+    if (!sourceId) {
+      toast('Сначала выберите таймер-источник', 'error');
+      return;
+    }
+    if (!window.confirm('Сбросить полученные донаты и обнулить полоску? История донатов сохранится.')) {
+      return;
+    }
+    setBusy('reset-goal');
+    try {
+      await api.action(sourceId, 'reset-goal');
+      const fresh = await api.widget(id);
+      setDetail(fresh);
+      toast('Прогресс полоски сброшен');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveSettings = async (config: Record<string, unknown>) => {    setSaving(true);
     try {
       await api.updateWidget(id, { config });
       const fresh = await api.widget(id);
@@ -519,6 +545,15 @@ export default function WidgetPage() {
                 onClick={() => setView('donations')}
               />
             ) : null}
+            {timer || goalBar || prizeBar ? (
+              <MenuCard
+                icon={<RotateCcw size={20} />}
+                title="Сброс прогресса"
+                text="Обнулить полоску и полученные донаты"
+                busy={busy === 'reset-goal'}
+                onClick={() => void resetDonations()}
+              />
+            ) : null}
             <MenuCard
               icon={<Link2 size={20} />}
               title="Ссылка для OBS"
@@ -615,8 +650,8 @@ export default function WidgetPage() {
             <div>
               <h2>Глубокие настройки дизайна</h2>
               <p className="muted">
-                Стекло, тонировка, фон и анимация доната уже работают и применяются в превью сразу.
-                Пресеты, шрифты и отдельные темы сцен добавим позже.
+                Стекло, плотный материал, градиент, фоновое изображение, скругление и обводка
+                применяются в превью сразу. Свободный редактор текста и загрузка фона файлом — следующий шаг.
               </p>
             </div>
           </Card>

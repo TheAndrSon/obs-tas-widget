@@ -3,22 +3,36 @@
   "name": "Призовая полоска",
   "description": "Полоска с сегментами-чекпоинтами: каждый пройденный сегмент даёт прокрут рулетки.",
   "version": 1,
-  "size": { "w": 960, "h": 220 },
+  "size": {
+    "w": 960,
+    "h": 220
+  },
   "settings": [
     {
       "key": "source.widgetId",
       "type": "widget",
       "label": "Источник донатов",
       "default": "",
-      "accepts": ["donate-timer"]
+      "accepts": [
+        "donate-timer"
+      ]
     },
     {
       "key": "roulette.widgetId",
       "type": "widget",
       "label": "Рулетка",
       "default": "",
-      "accepts": ["roulette"],
+      "accepts": [
+        "roulette"
+      ],
       "help": "Куда отправлять прокруты за пройденные сегменты."
+    },
+    {
+      "key": "donations.enabled",
+      "type": "toggle",
+      "label": "Принимать донаты",
+      "default": true,
+      "help": "Заморозить сегменты и прокруты, не останавливая таймер-источник."
     },
     {
       "key": "prize.active",
@@ -32,8 +46,8 @@
       "label": "Интервал сегмента",
       "default": 1000,
       "min": 1,
-      "step": 100,
-      "help": "Каждые N рублей — новый сегмент и прокрут."
+      "step": 1,
+      "help": "Каждые N рублей — новый сегмент и прокрут. Не больше шкалы полоски."
     },
     {
       "key": "prize.max",
@@ -41,29 +55,59 @@
       "label": "Шкала полоски",
       "default": 10000,
       "min": 1,
-      "step": 100
+      "step": 1
     },
     {
-      "key": "prize.symbol",
+      "key": "appearance.symbol",
       "type": "select",
       "label": "Символ сегмента",
       "default": "⭐",
       "options": [
-        { "value": "⭐", "label": "⭐ Звезда" },
-        { "value": "❤️", "label": "❤️ Сердце" },
-        { "value": "🔥", "label": "🔥 Огонь" },
-        { "value": "💎", "label": "💎 Алмаз" },
-        { "value": "🎁", "label": "🎁 Подарок" },
-        { "value": "🏆", "label": "🏆 Кубок" },
-        { "value": "✨", "label": "✨ Искры" }
+        {
+          "value": "⭐",
+          "label": "⭐ Звезда"
+        },
+        {
+          "value": "❤️",
+          "label": "❤️ Сердце"
+        },
+        {
+          "value": "🔥",
+          "label": "🔥 Огонь"
+        },
+        {
+          "value": "💎",
+          "label": "💎 Алмаз"
+        },
+        {
+          "value": "🎁",
+          "label": "🎁 Подарок"
+        },
+        {
+          "value": "🏆",
+          "label": "🏆 Кубок"
+        },
+        {
+          "value": "✨",
+          "label": "✨ Искры"
+        }
       ]
     },
     {
-      "key": "prize.imageUrl",
+      "key": "appearance.imageUrl",
       "type": "text",
       "label": "Своё изображение (URL)",
       "default": "",
-      "help": "PNG/SVG с прозрачным фоном, рекомендуется 256×256."
+      "help": "PNG/SVG, обрезается по круглой маске. Рекомендуется 256×256."
+    },
+    {
+      "key": "appearance.symbolScale",
+      "type": "range",
+      "label": "Масштаб символа",
+      "default": 1,
+      "min": 0.6,
+      "max": 1.8,
+      "step": 0.05
     },
     {
       "key": "prize.fillDuration",
@@ -83,13 +127,235 @@
       "max": 6,
       "step": 0.5
     },
-    { "key": "appearance.accent", "type": "color", "label": "Акцент", "default": "#A78BFA" },
-    { "key": "appearance.text", "type": "color", "label": "Цвет текста", "default": "#F2EDE7" },
-    { "key": "appearance.glass", "type": "range", "label": "Стекло: прозрачность → матовость", "default": 0.55, "min": 0, "max": 1, "step": 0.05 },
-    { "key": "appearance.tinted", "type": "toggle", "label": "Тонировать стекло цветом фона", "default": true },
-    { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
-    { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
+    {
+      "key": "appearance.showTicks",
+      "type": "toggle",
+      "label": "Показывать засечки сегментов",
+      "default": true
+    },
+    {
+      "key": "appearance.tickColor",
+      "type": "color",
+      "label": "Цвет засечек",
+      "default": "#FFFFFF"
+    },
+    {
+      "key": "appearance.tickOpacity",
+      "type": "range",
+      "label": "Прозрачность засечек",
+      "default": 0.18,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "appearance.markStyle",
+      "type": "select",
+      "label": "Фон символа",
+      "default": "glass",
+      "options": [
+        {
+          "value": "glass",
+          "label": "Стекло"
+        },
+        {
+          "value": "accent",
+          "label": "Цвет шкалы"
+        },
+        {
+          "value": "custom",
+          "label": "Свой цвет"
+        }
+      ]
+    },
+    {
+      "key": "appearance.markColor",
+      "type": "color",
+      "label": "Свой цвет фона символа",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.markBorderColor",
+      "type": "color",
+      "label": "Цвет обводки символа",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.markOpacity",
+      "type": "range",
+      "label": "Прозрачность непройденных",
+      "default": 0.32,
+      "min": 0.08,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "appearance.markDoneFill",
+      "type": "toggle",
+      "label": "Заливать пройденные цветом",
+      "default": true
+    },
+    {
+      "key": "appearance.dimMode",
+      "type": "select",
+      "label": "Что приглушать",
+      "default": "unpassed",
+      "options": [
+        {
+          "value": "unpassed",
+          "label": "Непройденные"
+        },
+        {
+          "value": "passed",
+          "label": "Пройденные"
+        },
+        {
+          "value": "none",
+          "label": "Не приглушать"
+        }
+      ]
+    },
+    {
+      "key": "appearance.rewardEffect",
+      "type": "toggle",
+      "label": "Эффект начисления",
+      "default": true
+    },
+    {
+      "key": "appearance.rewardDuration",
+      "type": "range",
+      "label": "Длительность эффекта, сек",
+      "default": 1,
+      "min": 0.4,
+      "max": 2.5,
+      "step": 0.1
+    },
+    {
+      "key": "appearance.rewardFly",
+      "type": "toggle",
+      "label": "Символ подлетает вверх",
+      "default": true
+    },
+    {
+      "key": "appearance.combo",
+      "type": "toggle",
+      "label": "Показывать комбо",
+      "default": true
+    },
+    {
+      "key": "appearance.flashBar",
+      "type": "toggle",
+      "label": "Вспышка полоски",
+      "default": true
+    },
+    {
+      "key": "appearance.opaque",
+      "type": "toggle",
+      "label": "Плотный фон (материал)",
+      "default": false
+    },
+    {
+      "key": "appearance.gradient",
+      "type": "toggle",
+      "label": "Градиент фона",
+      "default": false
+    },
+    {
+      "key": "appearance.gradientTo",
+      "type": "color",
+      "label": "Второй цвет градиента",
+      "default": "#2B2340"
+    },
+    {
+      "key": "appearance.backgroundImage",
+      "type": "text",
+      "label": "Фоновое изображение (URL)",
+      "default": ""
+    },
+    {
+      "key": "appearance.backgroundImageOpacity",
+      "type": "range",
+      "label": "Прозрачность изображения",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.radius",
+      "type": "range",
+      "label": "Скругление углов",
+      "default": 36,
+      "min": 0,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "key": "appearance.borderWidth",
+      "type": "range",
+      "label": "Обводка",
+      "default": 1,
+      "min": 0,
+      "max": 4,
+      "step": 1
+    },
+    {
+      "key": "appearance.borderColor",
+      "type": "color",
+      "label": "Цвет обводки",
+      "default": "#FFFFFF"
+    },
+    {
+      "key": "appearance.pulseMarks",
+      "type": "toggle",
+      "label": "Пульсация пройденных символов",
+      "default": true
+    },
+    {
+      "key": "appearance.accent",
+      "type": "color",
+      "label": "Акцент",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.text",
+      "type": "color",
+      "label": "Цвет текста",
+      "default": "#F2EDE7"
+    },
+    {
+      "key": "appearance.glass",
+      "type": "range",
+      "label": "Стекло: прозрачность → матовость",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.tinted",
+      "type": "toggle",
+      "label": "Тонировать стекло цветом фона",
+      "default": true
+    },
+    {
+      "key": "appearance.tint",
+      "type": "color",
+      "label": "Цвет тонировки",
+      "default": "#17121F"
+    },
+    {
+      "key": "appearance.background",
+      "type": "toggle",
+      "label": "Фон виджета",
+      "default": true
+    }
   ],
-  "actions": ["refresh"],
-  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+  "actions": [
+    "refresh"
+  ],
+  "obs": {
+    "shutdownWhenNotVisible": false,
+    "refreshOnScene": false
+  }
 }

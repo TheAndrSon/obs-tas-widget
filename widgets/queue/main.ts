@@ -1,13 +1,6 @@
-type Appearance = { accent: string; text: string; glass: number; tint: string; tinted: boolean };
+import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 
-type QueueItem = { id: string; rouletteWidgetId: string; text: string; createdAt: string };
-
-type State = {
-  items: QueueItem[];
-  title: string;
-  panelBackground: boolean;
-  appearance: Appearance;
-};
+type Appearance = PanelAppearance;
 
 const isPreview = location.pathname.startsWith('/preview/');
 const sceneBackdrop = isPreview || new URLSearchParams(location.search).get('scene') === '1';
@@ -21,14 +14,7 @@ const list = document.getElementById('list')!;
 if (sceneBackdrop) document.body.classList.add('preview-scene');
 
 function applyAppearance(appearance: Appearance): void {
-  const root = document.documentElement.style;
-  const glass = Math.min(1, Math.max(0, appearance.glass ?? 0.55));
-  const tinted = appearance.tinted !== false;
-  root.setProperty('--accent', appearance.accent || '#A78BFA');
-  root.setProperty('--text', appearance.text || '#F2EDE7');
-  root.setProperty('--glass-alpha', String(tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16));
-  root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
-  root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
+  applyPanelAppearance(appearance, { radius: 32 });
 }
 
 function render(state: State): void {

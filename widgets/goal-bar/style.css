@@ -49,7 +49,7 @@ body.preview-scene {
     var(--glass-tint) calc(var(--glass-alpha) * 100%),
     transparent
   );
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: var(--panel-border-width, 1px) solid var(--panel-border-color, rgba(255, 255, 255, 0.1));
   box-shadow:
     0 30px 90px rgba(0, 0, 0, 0.5),
     0 0 70px color-mix(in srgb, var(--accent) 12%, transparent),
@@ -69,7 +69,7 @@ body.preview-scene {
 .goal-card {
   width: 880px;
   padding: 34px 44px;
-  border-radius: 40px;
+  border-radius: var(--panel-radius, 40px);
 }
 
 .goal-head {
@@ -119,3 +119,28 @@ body.preview-scene {
     transition: none;
   }
 }
+
+
+/* material panel background */
+.glass {
+  position: relative;
+  isolation: isolate;
+}
+
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--panel-image, none);
+  background-position: center;
+  background-size: cover;
+  opacity: var(--panel-image-opacity, 0.35);
+  pointer-events: none;
+}
+
+.glass.no-bg::after {
+  display: none;
+}
+

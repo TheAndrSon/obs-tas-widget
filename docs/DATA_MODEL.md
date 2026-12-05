@@ -205,11 +205,18 @@ create table audit_log (
 | GET | `/api/events?limit=50` | Последние события по всем виджетам |
 | GET | `/api/auction` | Лоты, связи с донатами, статус приёма |
 | PATCH | `/api/auction` | `{ active }` — пауза приёма донатов в лоты |
-| POST | `/api/auction/lots` | `{ title, description? }` → создать лот |
-| PATCH | `/api/auction/lots/:id` | `{ title?, description?, status? }` |
+| POST | `/api/auction/lots` | `{ title, description?, amount?, color? }` → создать лот |
+| PATCH | `/api/auction/lots/:id` | `{ title?, description?, status?, amount?, favorite?, color? }` |
+| POST | `/api/auction/lots/:id/amount` | `{ amount, mode: 'add' \| 'set' }` |
 | DELETE | `/api/auction/lots/:id` | Удалить лот и его связи |
 | POST | `/api/auction/lots/:id/donations` | `{ donationId }` → добавить или перенести донат |
 | DELETE | `/api/auction/lots/:id/donations/:donationId` | Убрать донат из лота |
+| POST | `/api/auction/finish` | `{ method, winnerLotId? }` → завершить и записать в историю |
+| POST | `/api/auction/new` | `{ name? }` → новый аукцион |
+| GET | `/api/auction/history` | Завершённые аукционы |
+| DELETE | `/api/auction/history/:id` | Удалить запись истории |
+| POST | `/api/auction/history/:id/restore` | Восстановить лоты в текущий аукцион |
+| GET / PATCH | `/api/settings` | Настройки аукциона (шансы, суммы, фон) |
 
 ### Параметры истории
 
@@ -463,21 +470,29 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `prize.symbol` / `prize.imageUrl` | prize-bar | Символ или изображение сегмента |
 | `prize.fillDuration` | prize-bar | Скорость заполнения |
 | `prize.rouletteDelay` | prize-bar | Пауза перед прокрутом |
-| `tasks` | roulette | Список `{label, weight}` |
+| `tasks` | roulette | Список `{label, weight}` в режиме «Задания» |
+| `mode` / `format` | roulette | `tasks`/`auction`, `normal`/`dropout` |
+| `wheel.palette` | roulette | Палитра секторов |
+| `wheel.centerImage` | roulette | Картинка в центре |
+| `wheel.lightsEnabled` / `lightSymbol` / `lightCount` / `lightSize` / `lightColor` | roulette | Огоньки по кругу |
 | `spin.duration` | roulette | Длительность прокрута |
 | `spin.resultHold` | roulette | Показ результата |
 | `queue.title` | queue | Заголовок списка |
+| `donations.enabled` | timer, goal-bar, prize-bar | Остановить приём/заморозить прогресс |
 
 Очередь хранится отдельно от виджетов: `queue: QueueItem[]` (`rouletteWidgetId`, `text`, `createdAt`). Задания создаёт рулетка, удаляет панель.
 
 ## 14. Аукцион
 
-- `auction.lots`: `{ id, title, description, status: 'active' | 'closed', createdAt }`.
+- `auction.lots`: `{ id, title, description, status, createdAt, amount, favorite, color }`.
 - `auction.contributions`: `{ id, lotId, donationId, amount, createdAt }`.
-- `amount` — снапшот суммы доната на момент добавления в лот.
+- `amount` у лота — ручная сумма; итог лота = ручная сумма + сумма связанных донатов.
+- `chance` считается на лету: `total / общий банк`.
+- `contributors` — агрегация донатов по имени донатера.
 - Один донат может быть только в одном лоте: повторное добавление переносит связь.
 - Удаление лота удаляет его `contributions`, но не трогает `donations` и историю.
 - `auction.active` — только пауза приёма; виджеты и донаты продолжают работать.
+- `auctionHistory` хранит снапшот лотов, победителя, сумму, участников и метод (`direct`/`wheel`).
 
 ## 15. История
 

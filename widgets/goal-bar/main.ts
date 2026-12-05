@@ -1,14 +1,6 @@
-type Appearance = { accent: string; text: string; glass: number; tint: string; tinted: boolean };
+import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 
-type State = {
-  raised: number;
-  goalMax: number;
-  goalPct: number;
-  label: string;
-  currency: string;
-  panelBackground: boolean;
-  appearance: Appearance;
-};
+type Appearance = PanelAppearance;
 
 const SYMBOLS: Record<string, string> = {
   RUB: '₽',
@@ -39,14 +31,7 @@ function formatAmount(amount: number): string {
 }
 
 function applyAppearance(appearance: Appearance): void {
-  const root = document.documentElement.style;
-  const glass = Math.min(1, Math.max(0, appearance.glass ?? 0.55));
-  const tinted = appearance.tinted !== false;
-  root.setProperty('--accent', appearance.accent || '#A78BFA');
-  root.setProperty('--text', appearance.text || '#F2EDE7');
-  root.setProperty('--glass-alpha', String(tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16));
-  root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
-  root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
+  applyPanelAppearance(appearance, { radius: 28 });
 }
 
 let lastState: State | null = null;

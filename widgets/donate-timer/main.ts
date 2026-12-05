@@ -1,13 +1,9 @@
+import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+
 type TimeFormat = 'hhmmss' | 'ddhhmmss';
 type ViewMode = 'full' | 'price' | 'goal';
 
-type WidgetAppearance = {
-  accent: string;
-  text: string;
-  glass: number;
-  tint: string;
-  tinted: boolean;
-};
+type WidgetAppearance = PanelAppearance;
 
 type WidgetState = {
   remaining: number;
@@ -154,17 +150,7 @@ function percent(value: number, max: number): number {
 }
 
 function applyAppearance(appearance: WidgetAppearance): void {
-  const root = document.documentElement.style;
-  if (appearance.accent) root.setProperty('--accent', appearance.accent);
-  if (appearance.text) root.setProperty('--text', appearance.text);
-  if (typeof appearance.glass === 'number') {
-    const glass = Math.min(1, Math.max(0, appearance.glass));
-    const tinted = appearance.tinted !== false;
-    const alpha = tinted ? 0.1 + glass * 0.74 : 0.025 + glass * 0.16;
-    root.setProperty('--glass-alpha', String(alpha));
-    root.setProperty('--glass-blur', `${Math.round(2 + glass * 36)}px`);
-    root.setProperty('--glass-tint', tinted ? appearance.tint || '#17121F' : '#ffffff');
-  }
+  applyPanelAppearance(appearance, { radius: 36 });
 }
 
 function applyState(next: WidgetState): void {

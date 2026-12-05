@@ -49,7 +49,7 @@ body.preview-scene {
     var(--glass-tint, #17121f) calc(var(--glass-alpha, 0.55) * 100%),
     transparent
   );
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: var(--panel-border-width, 1px) solid var(--panel-border-color, rgba(255, 255, 255, 0.1));
   box-shadow:
     0 40px 120px rgba(0, 0, 0, 0.55),
     0 0 90px color-mix(in srgb, var(--accent) 12%, transparent),
@@ -117,7 +117,7 @@ body.preview-scene {
   top: 50%;
   width: 900px;
   padding: 46px 72px 44px;
-  border-radius: var(--radius);
+  border-radius: var(--panel-radius, var(--radius));
   transform: translate(-50%, -52%);
   text-align: center;
   opacity: 0;
@@ -568,3 +568,28 @@ body.view-goal .goal {
     transition: none;
   }
 }
+
+
+/* material panel background */
+.glass {
+  position: relative;
+  isolation: isolate;
+}
+
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--panel-image, none);
+  background-position: center;
+  background-size: cover;
+  opacity: var(--panel-image-opacity, 0.35);
+  pointer-events: none;
+}
+
+.glass.no-bg::after {
+  display: none;
+}
+

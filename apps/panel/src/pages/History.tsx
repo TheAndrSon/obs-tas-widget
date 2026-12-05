@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, History as HistoryIcon, Search, ShieldAlert } from 'lucide-react';
+import { BarChart3, Gavel, History as HistoryIcon, Search, ShieldAlert } from 'lucide-react';
 import {
   formatMoney,
   formatSeconds,
@@ -7,6 +7,7 @@ import {
   type Donation,
 } from '@obs-widgets/core';
 import { api, type DonationsResponse, type SystemEvent, type WidgetSummary } from '../api';
+import { AuctionHistory } from '../components/AuctionHistory';
 import {
   Button,
   Card,
@@ -45,7 +46,7 @@ const PROVIDERS = [
 const LIMIT = 30;
 
 export default function HistoryPage() {
-  const [tab, setTab] = useState<'donations' | 'system'>('donations');
+  const [tab, setTab] = useState<'donations' | 'auctions' | 'system'>('donations');
   const [widgets, setWidgets] = useState<WidgetSummary[]>([]);
   const [data, setData] = useState<DonationsResponse | null>(null);
   const [system, setSystem] = useState<SystemEvent[] | null>(null);
@@ -161,6 +162,13 @@ export default function HistoryPage() {
           onClick={() => setTab('donations')}
         >
           <HistoryIcon size={16} /> Донаты
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'auctions' ? 'active' : ''}`}
+          onClick={() => setTab('auctions')}
+        >
+          <Gavel size={16} /> Аукционы
         </button>
         <button
           type="button"
@@ -360,6 +368,8 @@ export default function HistoryPage() {
           </Card>
         </>
       ) : null}
+
+      {tab === 'auctions' ? <AuctionHistory /> : null}
 
       {tab === 'system' ? (
         <Card>
