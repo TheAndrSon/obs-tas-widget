@@ -73,6 +73,24 @@ body.embed {
   backdrop-filter: blur(12px);
 }
 
+.auction-name-label {
+  position: absolute;
+  left: 50%;
+  bottom: 11px;
+  z-index: 6;
+  max-width: 620px;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--text) 54%, transparent);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 .glass {
   background: var(--panel-bg, color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
   border: var(--panel-border-width, 1px) solid var(--panel-border-color, rgba(255, 255, 255, 0.1));

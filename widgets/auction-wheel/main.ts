@@ -55,6 +55,7 @@ const resultLabel = document.getElementById('resultLabel')!;
 const resultImage = document.getElementById('resultImage') as HTMLImageElement;
 const resultText = document.getElementById('resultText')!;
 const topLabel = document.getElementById('topLabel')!;
+const auctionNameLabel = document.getElementById('auctionName')!;
 const lightsEl = document.getElementById('lights')!;
 const hub = document.getElementById('hub')!;
 const hubMark = document.getElementById('hubMark')!;
@@ -370,6 +371,7 @@ function render(next: State): void {
   state = next;
   applyPanelAppearance(next.appearance);
   card.classList.toggle('no-bg', !next.panelBackground);
+  auctionNameLabel.textContent = next.auctionName || 'Аукцион';
   buildWheel(next.tasks, next.colors);
   buildLights(next.lights);
   updateHub(next.centerImage);

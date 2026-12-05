@@ -22,6 +22,7 @@
 - OBS-тест: `node scripts/obs-scene.mjs "<timer-url>" "<price-url>" "<goal-url>" "OBS Widgets Final"`
 - OBS-призы: `node scripts/obs-prize.mjs "<prize-url>" "<roulette-url>" "<queue-url>" "OBS Prize"`
 - OBS-скриншот: `node scripts/obs-shot.mjs "Timer" "%TEMP%\shot.png" 1000`
+- Пересборка всех сцен активной коллекции OBS (только после явного подтверждения): `node scripts/obs-rebuild-scenes.mjs --confirm "<timer>" "<price>" "<goal>" "<prize-bar>" "<prize-roulette>" "<queue>" "<auction-wheel>"`; перед очисткой пишет JSON-бэкап в `%TEMP%\opencode`.
 
 ## Структура
 - `apps/server/` — Fastify: API, WS, статика виджетов, интеграции
