@@ -21,6 +21,7 @@ export type SpinTask = {
   id: string;
   label: string;
   weight: number;
+  imageUrl?: string;
 };
 
 export type QueueItem = {
@@ -136,6 +137,7 @@ export type TimerPublicState = {
   donationHold: number;
   donationSpeed: number;
   endedMessage: string;
+  caption: string;
   appearance: WidgetAppearance;
 };
 
@@ -197,7 +199,9 @@ export type RouletteState = {
   spinning: boolean;
   lastWinner: string | null;
   winner: string | null;
+  winnerImage: string | null;
   eliminated: string | null;
+  eliminatedIds: string[];
   centerImage: string;
   palette: string;
   lights: {
@@ -206,6 +210,7 @@ export type RouletteState = {
     count: number;
     size: number;
     color: string;
+    offset: number;
   };
   panelBackground: boolean;
   appearance: WidgetAppearance;
@@ -309,6 +314,15 @@ export type AuctionWinner = {
   contributors: AuctionContributor[];
 };
 
+export type AuctionTimer = {
+  duration: number;
+  remaining: number;
+  running: boolean;
+  endsAt: string | null;
+  autoExtend: boolean;
+  extendSeconds: number;
+};
+
 export type AuctionState = {
   active: boolean;
   name: string;
@@ -317,6 +331,7 @@ export type AuctionState = {
   contributions: AuctionContribution[];
   total: number;
   winner: AuctionWinner | null;
+  timer: AuctionTimer;
   updatedAt: string;
 };
 

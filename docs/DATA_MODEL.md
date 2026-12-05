@@ -212,6 +212,7 @@ create table audit_log (
 | POST | `/api/auction/lots/:id/donations` | `{ donationId }` → добавить или перенести донат |
 | DELETE | `/api/auction/lots/:id/donations/:donationId` | Убрать донат из лота |
 | POST | `/api/auction/finish` | `{ method, winnerLotId? }` → завершить и записать в историю |
+| POST | `/api/auction/timer` | `{ action: start/pause/reset/set/add/config, seconds?, duration?, autoExtend?, extendSeconds? }` |
 | POST | `/api/auction/new` | `{ name? }` → новый аукцион |
 | GET | `/api/auction/history` | Завершённые аукционы |
 | DELETE | `/api/auction/history/:id` | Удалить запись истории |
@@ -470,14 +471,15 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 | `prize.symbol` / `prize.imageUrl` | prize-bar | Символ или изображение сегмента |
 | `prize.fillDuration` | prize-bar | Скорость заполнения |
 | `prize.rouletteDelay` | prize-bar | Пауза перед прокрутом |
-| `tasks` | roulette | Список `{label, weight}` в режиме «Задания» |
-| `mode` / `format` | roulette | `tasks`/`auction`, `normal`/`dropout` |
-| `wheel.palette` | roulette | Палитра секторов |
-| `wheel.centerImage` | roulette | Картинка в центре |
-| `wheel.lightsEnabled` / `lightSymbol` / `lightCount` / `lightSize` / `lightColor` | roulette | Огоньки по кругу |
-| `spin.duration` | roulette | Длительность прокрута |
-| `spin.resultHold` | roulette | Показ результата |
+| `tasks` | roulette | Список `{label, weight, imageUrl?}`; только рулетка заданий |
+| `format` | auction-wheel | `normal` / `dropout` |
+| `wheel.palette` | roulette, auction-wheel | Палитра секторов |
+| `wheel.centerImage` | roulette, auction-wheel | Картинка в центре (для аукциона задаётся кликом) |
+| `wheel.lightsEnabled` / `lightSymbol` / `lightCount` / `lightSize` / `lightOffset` / `lightColor` | roulette, auction-wheel | Огоньки по кругу |
+| `spin.duration` | roulette, auction-wheel | Длительность прокрута |
+| `spin.resultHold` | roulette, auction-wheel | Показ результата |
 | `queue.title` | queue | Заголовок списка |
+| `messages.caption` | donate-timer | Текст над таймером |
 | `donations.enabled` | timer, goal-bar, prize-bar | Остановить приём/заморозить прогресс |
 
 Очередь хранится отдельно от виджетов: `queue: QueueItem[]` (`rouletteWidgetId`, `text`, `createdAt`). Задания создаёт рулетка, удаляет панель.
@@ -492,6 +494,7 @@ type Envelope<T> = { v: 1; type: string; id: string; ts: number; payload: T };
 - Один донат может быть только в одном лоте: повторное добавление переносит связь.
 - Удаление лота удаляет его `contributions`, но не трогает `donations` и историю.
 - `auction.active` — только пауза приёма; виджеты и донаты продолжают работать.
+- `auction.timer` — `{ duration, remaining, running, endsAt, autoExtend, extendSeconds }`.
 - `auctionHistory` хранит снапшот лотов, победителя, сумму, участников и метод (`direct`/`wheel`).
 
 ## 15. История

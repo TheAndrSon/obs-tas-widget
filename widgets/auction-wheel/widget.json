@@ -1,0 +1,119 @@
+{
+  "id": "auction-wheel",
+  "name": "Колесо удачи",
+  "description": "Колесо по лотам аукциона: обычный режим и выбывание.",
+  "version": 1,
+  "size": { "w": 800, "h": 800 },
+  "settings": [
+    {
+      "key": "format",
+      "type": "select",
+      "label": "Формат прокрутки",
+      "default": "normal",
+      "options": [
+        { "value": "normal", "label": "Обычный" },
+        { "value": "dropout", "label": "Выбывание" }
+      ],
+      "help": "«Выбывание» крутит колесо до последнего участника."
+    },
+    {
+      "key": "spin.duration",
+      "type": "range",
+      "label": "Длительность прокрута, сек",
+      "default": 6,
+      "min": 2,
+      "max": 15,
+      "step": 0.5
+    },
+    {
+      "key": "spin.resultHold",
+      "type": "range",
+      "label": "Показ результата, сек",
+      "default": 4,
+      "min": 1,
+      "max": 10,
+      "step": 0.5
+    },
+    {
+      "key": "wheel.palette",
+      "type": "select",
+      "label": "Палитра лотов",
+      "default": "violet",
+      "options": [
+        { "value": "violet", "label": "Фиолетовая" },
+        { "value": "pastel", "label": "Пастель" },
+        { "value": "carnival", "label": "Ярмарка" },
+        { "value": "ocean", "label": "Океан" },
+        { "value": "sunset", "label": "Закат" }
+      ]
+    },
+    {
+      "key": "wheel.lightsEnabled",
+      "type": "toggle",
+      "label": "Огоньки по кругу",
+      "default": true
+    },
+    {
+      "key": "wheel.lightSymbol",
+      "type": "select",
+      "label": "Символ огонька",
+      "default": "★",
+      "options": [
+        { "value": "★", "label": "★ Звезда" },
+        { "value": "✦", "label": "✦ Искра" },
+        { "value": "bulb", "label": "Лампочка" },
+        { "value": "❤", "label": "❤ Сердце" },
+        { "value": "💎", "label": "💎 Алмаз" },
+        { "value": "🎁", "label": "🎁 Подарок" }
+      ]
+    },
+    {
+      "key": "wheel.lightCount",
+      "type": "range",
+      "label": "Количество огоньков",
+      "default": 18,
+      "min": 0,
+      "max": 48,
+      "step": 1
+    },
+    {
+      "key": "wheel.lightSize",
+      "type": "range",
+      "label": "Размер огоньков",
+      "default": 10,
+      "min": 4,
+      "max": 24,
+      "step": 1
+    },
+    {
+      "key": "wheel.lightOffset",
+      "type": "range",
+      "label": "Отступ огоньков от колеса",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "key": "wheel.lightColor",
+      "type": "color",
+      "label": "Цвет огоньков",
+      "default": "#FFD166"
+    },
+    { "key": "appearance.opaque", "type": "toggle", "label": "Плотный фон (материал)", "default": false },
+    { "key": "appearance.gradient", "type": "toggle", "label": "Градиент фона", "default": false },
+    { "key": "appearance.gradientTo", "type": "color", "label": "Второй цвет градиента", "default": "#2B2340" },
+    { "key": "appearance.backgroundImage", "type": "text", "label": "Фоновое изображение (URL)", "default": "" },
+    { "key": "appearance.backgroundImageOpacity", "type": "range", "label": "Прозрачность изображения", "default": 0.35, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "appearance.borderWidth", "type": "range", "label": "Обводка", "default": 1, "min": 0, "max": 4, "step": 1 },
+    { "key": "appearance.borderColor", "type": "color", "label": "Цвет обводки", "default": "#FFFFFF" },
+    { "key": "appearance.accent", "type": "color", "label": "Акцент", "default": "#A78BFA" },
+    { "key": "appearance.text", "type": "color", "label": "Цвет текста", "default": "#F2EDE7" },
+    { "key": "appearance.glass", "type": "range", "label": "Стекло: прозрачность → матовость", "default": 0.55, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "appearance.tinted", "type": "toggle", "label": "Тонировать стекло цветом фона", "default": true },
+    { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
+    { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
+  ],
+  "actions": ["refresh", "spin", "reset"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

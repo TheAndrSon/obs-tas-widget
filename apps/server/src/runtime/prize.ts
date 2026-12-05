@@ -26,7 +26,7 @@ function tasksFrom(config: Record<string, unknown>): SpinTask[] {
   const raw = config.tasks;
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item) => {
+    .map((item): SpinTask | null => {
       if (!item || typeof item !== 'object') return null;
       const task = item as Record<string, unknown>;
       const label = typeof task.label === 'string' ? task.label.trim() : '';
@@ -36,6 +36,7 @@ function tasksFrom(config: Record<string, unknown>): SpinTask[] {
         id: typeof task.id === 'string' ? task.id : label,
         label,
         weight,
+        imageUrl: typeof task.imageUrl === 'string' ? task.imageUrl : undefined,
       };
     })
     .filter((task): task is SpinTask => task !== null);
@@ -198,6 +199,7 @@ export class RouletteRuntime extends LinkedRuntime {
   private spinning = false;
   private lastWinner: string | null = null;
   private winner: string | null = null;
+  private winnerImage: string | null = null;
   private eliminated: string | null = null;
   private spinTimer: NodeJS.Timeout | null = null;
   private nextTimer: NodeJS.Timeout | null = null;
@@ -215,18 +217,15 @@ export class RouletteRuntime extends LinkedRuntime {
   }
 
   private get mode(): 'tasks' | 'auction' {
-    return this.string('mode', 'tasks') === 'auction' ? 'auction' : 'tasks';
+    return 'tasks';
   }
 
   private get format(): 'normal' | 'dropout' {
-    return this.string('format', 'normal') === 'dropout' ? 'dropout' : 'normal';
+    return 'normal';
   }
 
   private auctionTasks(): SpinTask[] {
-    return this.store
-      .getAuction()
-      .lots.filter((lot) => lot.total > 0)
-      .map((lot) => ({ id: lot.id, label: lot.title, weight: lot.total }));
+    return [];
   }
 
   private baseTasks(): SpinTask[] {
@@ -353,6 +352,7 @@ export class RouletteRuntime extends LinkedRuntime {
         this.store.addQueueItem({ rouletteWidgetId: this.widget.id, text: winner.label });
       }
       this.winner = winner.label;
+      this.winnerImage = winner.imageUrl ?? null;
       this.lastWinner = winner.label;
       this.store.addEvent(this.widget.id, 'system', {
         action: 'roulette',
@@ -382,6 +382,7 @@ export class RouletteRuntime extends LinkedRuntime {
     this.flowWinner = null;
     this.pendingEliminated = null;
     this.winner = null;
+    this.winnerImage = null;
     this.eliminated = null;
     this.lastWinner = null;
     this.broadcast(true);
@@ -399,7 +400,9 @@ export class RouletteRuntime extends LinkedRuntime {
       spinning: this.spinning,
       lastWinner: this.lastWinner,
       winner: this.winner,
+      winnerImage: this.winnerImage,
       eliminated: this.eliminated,
+      eliminatedIds: [],
       centerImage: this.string('wheel.centerImage', ''),
       palette,
       lights: {
@@ -408,6 +411,7 @@ export class RouletteRuntime extends LinkedRuntime {
         count: Math.max(0, Math.min(48, this.number('wheel.lightCount', 18))),
         size: Math.max(4, Math.min(24, this.number('wheel.lightSize', 10))),
         color: this.string('wheel.lightColor', '#FFD166'),
+        offset: Math.max(0, Math.min(80, this.number('wheel.lightOffset', 0))),
       },
       panelBackground: this.bool('appearance.background', true),
       appearance: readAppearance(this.widget.config),

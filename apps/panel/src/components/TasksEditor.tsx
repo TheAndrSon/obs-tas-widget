@@ -37,6 +37,12 @@ export function TasksEditor({
             onChange={(event) => update(index, { label: event.target.value })}
           />
           <TextInput
+            value={task.imageUrl ?? ''}
+            placeholder="Картинка (URL)"
+            aria-label={`Картинка задания ${index + 1}`}
+            onChange={(event) => update(index, { imageUrl: event.target.value })}
+          />
+          <TextInput
             type="number"
             min={1}
             step={1}

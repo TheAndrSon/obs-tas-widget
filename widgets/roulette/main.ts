@@ -2,6 +2,27 @@ import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance
 
 type Appearance = PanelAppearance;
 
+type SpinTask = { id: string; label: string; weight: number; imageUrl?: string };
+type Lights = { enabled: boolean; symbol: string; count: number; size: number; color: string };
+type Segment = { task: SpinTask; start: number; end: number; color: string };
+
+type State = {
+  tasks: SpinTask[];
+  colors: string[];
+  pending: number;
+  spinning: boolean;
+  lastWinner: string | null;
+  winner: string | null;
+  winnerImage: string | null;
+  eliminated: string | null;
+  eliminatedIds: string[];
+  centerImage: string;
+  palette: string;
+  lights: Lights;
+  panelBackground: boolean;
+  appearance: Appearance;
+};
+
 const isPreview = location.pathname.startsWith('/preview/');
 const sceneBackdrop = isPreview || new URLSearchParams(location.search).get('scene') === '1';
 const alwaysVisible = new URLSearchParams(location.search).get('always') === '1';
@@ -14,6 +35,7 @@ const wheel = document.getElementById('wheel')!;
 const svg = document.getElementById('wheelSvg') as unknown as SVGSVGElement;
 const result = document.getElementById('result')!;
 const resultLabel = document.getElementById('resultLabel')!;
+const resultImage = document.getElementById('resultImage') as HTMLImageElement;
 const resultText = document.getElementById('resultText')!;
 const lightsEl = document.getElementById('lights')!;
 const hubMark = document.getElementById('hubMark')!;
@@ -25,6 +47,7 @@ if (alwaysVisible) stage.classList.add('show');
 let state: State | null = null;
 let rotation = 0;
 let tasksKey = '';
+let segments: Segment[] = [];
 let resultTimer: number | null = null;
 let hideTimer: number | null = null;
 let demoStarted = false;
@@ -48,10 +71,11 @@ function point(angle: number, radius: number): { x: number; y: number } {
 }
 
 function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance): void {
-  const key = tasks.map((task, index) => `${task.id}:${task.label}:${colors[index] ?? ''}`).join('|');
+  const key = tasks.map((task, index) => `${task.id}:${task.label}:${task.weight}:${colors[index] ?? ''}`).join('|');
   if (key === tasksKey) return;
   tasksKey = key;
   svg.innerHTML = '';
+  segments = [];
   const count = tasks.length;
 
   if (count === 0) {
@@ -65,12 +89,15 @@ function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance)
   }
 
   const total = tasks.reduce((sum, task) => sum + Math.max(0, task.weight), 0) || 1;
-  const slice = 360 / count;
   const radius = 190;
+  let cursor = -90;
   for (let index = 0; index < count; index += 1) {
-    const start = -90 + index * slice;
-    const end = start + slice;
-    const mid = start + slice / 2;
+    const task = tasks[index]!;
+    const span = (Math.max(0, task.weight) / total) * 360;
+    const start = cursor;
+    const end = cursor + span;
+    cursor = end;
+    const mid = start + span / 2;
     const p1 = point(start, radius);
     const p2 = point(end, radius);
     const fill = colors[index] ?? COLORS[index % COLORS.length]!;
@@ -94,24 +121,26 @@ function buildWheel(tasks: SpinTask[], colors: string[], appearance: Appearance)
       path.setAttribute('stroke-width', '1');
       svg.appendChild(path);
     }
+    segments.push({ task, start, end, color: fill });
 
-    const task = tasks[index]!;
-    const percent = Math.round((Math.max(0, task.weight) / total) * 100);
-    const labelPoint = point(mid, 118);
-    let labelRotation = mid;
-    if (mid > 90 && mid < 270) labelRotation += 180;
-    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    text.setAttribute('x', String(labelPoint.x));
-    text.setAttribute('y', String(labelPoint.y));
-    text.setAttribute('fill', appearance.text || '#F2EDE7');
-    text.setAttribute('font-size', count > 10 ? '9' : count > 6 ? '11' : '13');
-    text.setAttribute('font-weight', '600');
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('dominant-baseline', 'middle');
-    text.setAttribute('transform', `rotate(${labelRotation}, ${labelPoint.x}, ${labelPoint.y})`);
-    const short = task.label.length > 18 ? `${task.label.slice(0, 17)}…` : task.label;
-    text.textContent = `${short} · ${percent}%`;
-    svg.appendChild(text);
+    if (span > 12) {
+      const percent = Math.round((Math.max(0, task.weight) / total) * 100);
+      const labelPoint = point(mid, 118);
+      let labelRotation = mid;
+      if (mid > 90 && mid < 270) labelRotation += 180;
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', String(labelPoint.x));
+      text.setAttribute('y', String(labelPoint.y));
+      text.setAttribute('fill', appearance.text || '#F2EDE7');
+      text.setAttribute('font-size', count > 10 ? '9' : count > 6 ? '11' : '13');
+      text.setAttribute('font-weight', '600');
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('dominant-baseline', 'middle');
+      text.setAttribute('transform', `rotate(${labelRotation}, ${labelPoint.x}, ${labelPoint.y})`);
+      const short = task.label.length > 18 ? `${task.label.slice(0, 17)}…` : task.label;
+      text.textContent = `${short} · ${percent}%`;
+      svg.appendChild(text);
+    }
   }
 }
 
@@ -174,10 +203,11 @@ function spin(
   result.hidden = true;
   stage.classList.add('show');
 
-  const slice = 360 / tasks.length;
+  const segment = segments[winnerIndex] ?? segments[0];
   const current = ((rotation % 360) + 360) % 360;
-  const jitter = (randomFloat() - 0.5) * 0.84;
-  const target = (-(winnerIndex + 0.5 + jitter) * slice) % 360;
+  const jitter = 0.12 + randomFloat() * 0.76;
+  const targetAngle = segment ? segment.start + (segment.end - segment.start) * jitter : -90;
+  const target = (-90 - targetAngle) % 360;
   const delta = ((target - current) % 360 + 360) % 360;
   rotation += 360 * 6 + delta;
   wheel.style.transitionDuration = `${duration}ms`;
@@ -190,6 +220,14 @@ function spin(
     } else {
       resultLabel.textContent = 'Выпало';
       resultText.textContent = tasks[winnerIndex]?.label ?? '';
+    }
+    const image = tasks[winnerIndex]?.imageUrl;
+    if (image) {
+      resultImage.src = image;
+      resultImage.hidden = false;
+    } else {
+      resultImage.hidden = true;
+      resultImage.removeAttribute('src');
     }
     result.hidden = false;
   }, duration);
@@ -259,13 +297,13 @@ const PREVIEW_TASKS: SpinTask[] = [
 const PREVIEW_STATE: State = {
   tasks: PREVIEW_TASKS,
   colors: COLORS.slice(0, PREVIEW_TASKS.length),
-  mode: 'tasks',
-  format: 'normal',
   pending: 0,
   spinning: false,
   lastWinner: null,
   winner: null,
+  winnerImage: null,
   eliminated: null,
+  eliminatedIds: [],
   centerImage: '',
   palette: 'violet',
   lights: { enabled: true, symbol: '★', count: 18, size: 10, color: '#FFD166' },

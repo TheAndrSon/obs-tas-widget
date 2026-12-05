@@ -3,6 +3,7 @@ import { Gavel, RotateCcw, Trash2, Trophy, Users } from 'lucide-react';
 import { formatMoney, type AuctionHistoryEntry } from '@obs-widgets/core';
 import { api } from '../api';
 import { Button, Card, EmptyState, StatusChip, useToast } from './ui';
+import { useConfirm } from './Confirm';
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString('ru-RU', {
@@ -16,6 +17,7 @@ function formatDate(value: string): string {
 
 export function AuctionHistory() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [items, setItems] = useState<AuctionHistoryEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -45,7 +47,16 @@ export function AuctionHistory() {
   const entry = items.find((item) => item.id === selected) ?? null;
 
   const remove = async (item: AuctionHistoryEntry) => {
-    if (!window.confirm(`Удалить аукцион «${item.name}» из истории?`)) return;
+    if (
+      !(await confirm({
+        title: 'Удалить аукцион',
+        message: `Удалить аукцион «${item.name}» из истории?`,
+        confirmLabel: 'Удалить',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
     try {
       setItems(await api.deleteAuctionHistory(item.id));
       if (selected === item.id) setSelected(null);
@@ -56,7 +67,15 @@ export function AuctionHistory() {
   };
 
   const restore = async (item: AuctionHistoryEntry) => {
-    if (!window.confirm(`Восстановить лоты аукциона «${item.name}» в текущий аукцион?`)) return;
+    if (
+      !(await confirm({
+        title: 'Восстановить лоты',
+        message: `Восстановить лоты аукциона «${item.name}» в текущий аукцион?`,
+        confirmLabel: 'Восстановить',
+      }))
+    ) {
+      return;
+    }
     try {
       await api.restoreAuctionHistory(item.id);
       toast('Лоты восстановлены в текущем аукционе');

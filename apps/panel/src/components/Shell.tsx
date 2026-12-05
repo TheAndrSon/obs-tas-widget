@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Disc3, Gavel, Gamepad2, History, LayoutDashboard, LayoutGrid, Monitor, Moon, Plug, Settings, Sun } from 'lucide-react';
+import { Gavel, Gamepad2, History, LayoutDashboard, LayoutGrid, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plug, Settings, Sun } from 'lucide-react';
+import { useState } from 'react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
 
@@ -8,11 +9,19 @@ const THEME_LABEL = { dark: 'тёмная', light: 'светлая', system: 'с
 export function Shell() {
   const { choice, cycle } = useTheme();
   const location = useLocation();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1');
   const ThemeIcon = choice === 'dark' ? Moon : choice === 'light' ? Sun : Monitor;
   const isWidgetDetail = /^\/widgets\/[^/]+$/.test(location.pathname);
 
+  const toggleSidebar = () => {
+    setCollapsed((value) => {
+      localStorage.setItem('sidebar-collapsed', value ? '0' : '1');
+      return !value;
+    });
+  };
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">W</span>
@@ -53,13 +62,6 @@ export function Shell() {
             <span>Аукцион</span>
           </NavLink>
           <NavLink
-            to="/wheel"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Disc3 size={18} />
-            <span>Колесо удачи</span>
-          </NavLink>
-          <NavLink
             to="/slovotron"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
@@ -90,6 +92,12 @@ export function Shell() {
 
       <div className="main">
         <header className="topbar">
+          <IconButton
+            label={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
+            onClick={toggleSidebar}
+          >
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </IconButton>
           <div className="topbar-spacer" />
           <div className="topbar-actions">
             <IconButton label={`Тема: ${THEME_LABEL[choice]}`} onClick={cycle}>
@@ -138,13 +146,6 @@ export function Shell() {
         >
           <Gavel size={22} />
           <span>Аукцион</span>
-        </NavLink>
-        <NavLink
-          to="/wheel"
-          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
-        >
-          <Disc3 size={22} />
-          <span>Колесо</span>
         </NavLink>
         <NavLink
           to="/slovotron"

@@ -20,6 +20,7 @@ const TYPE_LABEL: Record<string, string> = {
   'goal-bar': 'Полоска доната',
   'prize-bar': 'Призовая полоска',
   roulette: 'Рулетка',
+  'auction-wheel': 'Колесо удачи',
   queue: 'Очередь заданий',
 };
 
@@ -121,7 +122,10 @@ function WidgetCard({
   const price = widget.type === 'price-tag' ? (widget.state as PriceTagState | null) : null;
   const goal = widget.type === 'goal-bar' ? (widget.state as GoalBarState | null) : null;
   const prize = widget.type === 'prize-bar' ? (widget.state as PrizeBarState | null) : null;
-  const roulette = widget.type === 'roulette' ? (widget.state as RouletteState | null) : null;
+  const roulette =
+    widget.type === 'roulette' || widget.type === 'auction-wheel'
+      ? (widget.state as RouletteState | null)
+      : null;
   const queue = widget.type === 'queue' ? (widget.state as QueueState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';

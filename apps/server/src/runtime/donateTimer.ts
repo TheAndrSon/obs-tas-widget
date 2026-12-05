@@ -156,6 +156,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
       donationHold: this.number('appearance.donationHold', 2.7),
       donationSpeed: this.number('appearance.donationSpeed', 320),
       endedMessage: this.string('messages.ended', 'время вышло!'),
+      caption: this.string('messages.caption', 'До конца эфира'),
       appearance: {
         accent: this.string('appearance.accent', '#A78BFA'),
         text: this.string('appearance.text', '#F2EDE7'),

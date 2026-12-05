@@ -128,6 +128,14 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
   auctionHistory: () => request<AuctionHistoryEntry[]>('/api/auction/history'),
+  auctionTimer: (
+    action: 'start' | 'pause' | 'reset' | 'set' | 'add' | 'config',
+    payload: { seconds?: number; duration?: number; autoExtend?: boolean; extendSeconds?: number } = {},
+  ) =>
+    request<AuctionState>('/api/auction/timer', {
+      method: 'POST',
+      body: JSON.stringify({ action, ...payload }),
+    }),
   deleteAuctionHistory: (id: string) =>
     request<AuctionHistoryEntry[]>(`/api/auction/history/${id}`, { method: 'DELETE' }),
   restoreAuctionHistory: (id: string) =>
@@ -146,6 +154,16 @@ export const api = {
     request<AuctionState>('/api/auction/lots', {
       method: 'POST',
       body: JSON.stringify({ title, description, amount, color }),
+    }),
+  createAuctionLotFromDonation: (donationId: string) =>
+    request<AuctionState>('/api/auction/lots/from-donation', {
+      method: 'POST',
+      body: JSON.stringify({ donationId }),
+    }),
+  setAuctionLotTotal: (id: string, total: number) =>
+    request<AuctionState>(`/api/auction/lots/${id}/amount`, {
+      method: 'POST',
+      body: JSON.stringify({ amount: total, mode: 'total' }),
     }),
   updateAuctionLot: (
     id: string,

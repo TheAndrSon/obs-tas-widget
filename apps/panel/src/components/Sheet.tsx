@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { IconButton } from './ui';
 
 export function Sheet({
@@ -15,6 +15,7 @@ export function Sheet({
   children: ReactNode;
   size?: 'md' | 'lg';
 }) {
+  const startedOnOverlay = useRef(false);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -31,7 +32,17 @@ export function Sheet({
 
   if (!open) return null;
   return (
-    <div className="sheet-overlay" onClick={onClose} role="presentation">
+    <div
+      className="sheet-overlay"
+      onMouseDown={(event) => {
+        startedOnOverlay.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && startedOnOverlay.current) onClose();
+        startedOnOverlay.current = false;
+      }}
+      role="presentation"
+    >
       <div
         className={`sheet sheet-${size}`}
         role="dialog"

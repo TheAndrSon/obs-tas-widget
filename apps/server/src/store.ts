@@ -40,6 +40,7 @@ type Database = {
     lots: AuctionLot[];
     contributions: AuctionContribution[];
     winner: AuctionWinner | null;
+    timer: AuctionState['timer'];
     updatedAt: string;
   };
   auctionHistory: AuctionHistoryEntry[];
@@ -55,6 +56,14 @@ function defaultAuction(): Database['auction'] {
     lots: [],
     contributions: [],
     winner: null,
+    timer: {
+      duration: 600,
+      remaining: 600,
+      running: false,
+      endsAt: null,
+      autoExtend: false,
+      extendSeconds: 60,
+    },
     updatedAt: new Date().toISOString(),
   };
 }
@@ -134,6 +143,18 @@ export class JsonStore {
       const raw = JSON.parse(await readFile(file, 'utf8')) as Partial<Database>;
       Object.assign(db, raw);
       db.widgets ??= [];
+      db.widgets = db.widgets.map((widget) => {
+        if (
+          widget.type === 'roulette' &&
+          widget.name.trim().toLowerCase() === 'колесо удачи' &&
+          (widget.config as { mode?: string } | undefined)?.mode === 'auction'
+        ) {
+          const config = { ...(widget.config as Record<string, unknown>) };
+          delete config.mode;
+          return { ...widget, type: 'auction-wheel', config };
+        }
+        return widget;
+      });
       db.donations ??= [];
       db.queue ??= [];
       db.auction ??= defaultAuction();
@@ -142,6 +163,14 @@ export class JsonStore {
       db.auction.name ??= 'Аукцион';
       db.auction.startedAt ??= new Date().toISOString();
       db.auction.winner ??= null;
+      db.auction.timer ??= {
+        duration: 600,
+        remaining: 600,
+        running: false,
+        endsAt: null,
+        autoExtend: false,
+        extendSeconds: 60,
+      };
       db.auction.updatedAt ??= new Date().toISOString();
       db.auction.lots = db.auction.lots.map((lot) => ({
         ...lot,
@@ -482,6 +511,15 @@ export class JsonStore {
     return { lots, total };
   }
 
+  private auctionTimerView(): AuctionState['timer'] {
+    const timer = this.db.auction.timer;
+    if (timer.running && timer.endsAt) {
+      const remaining = Math.max(0, (Date.parse(timer.endsAt) - Date.now()) / 1000);
+      return { ...timer, remaining: Math.round(remaining * 10) / 10, running: remaining > 0 };
+    }
+    return { ...timer, remaining: Math.max(0, timer.remaining), running: false };
+  }
+
   getAuction(): AuctionState {
     const { lots, total } = this.auctionLotViews();
     return {
@@ -492,8 +530,51 @@ export class JsonStore {
       contributions: this.db.auction.contributions.map((item) => ({ ...item })),
       total,
       winner: this.db.auction.winner,
+      timer: this.auctionTimerView(),
       updatedAt: this.db.auction.updatedAt,
     };
+  }
+
+  auctionTimerAction(
+    action: 'start' | 'pause' | 'reset' | 'set' | 'add' | 'config',
+    payload: { seconds?: number; duration?: number; autoExtend?: boolean; extendSeconds?: number },
+  ): AuctionState['timer'] {
+    const timer = this.db.auction.timer;
+    const current = this.auctionTimerView();
+    if (typeof payload.autoExtend === 'boolean') timer.autoExtend = payload.autoExtend;
+    if (typeof payload.extendSeconds === 'number' && Number.isFinite(payload.extendSeconds)) {
+      timer.extendSeconds = Math.max(0, Math.round(payload.extendSeconds));
+    }
+    if (action === 'set') {
+      const seconds = Math.max(0, Math.round(Number(payload.duration ?? payload.seconds ?? timer.duration)));
+      timer.duration = seconds;
+      timer.remaining = seconds;
+      timer.running = false;
+      timer.endsAt = null;
+    } else if (action === 'start') {
+      const seconds = current.remaining > 0 ? current.remaining : timer.duration;
+      timer.remaining = seconds;
+      timer.endsAt = new Date(Date.now() + seconds * 1000).toISOString();
+      timer.running = seconds > 0;
+    } else if (action === 'pause') {
+      timer.remaining = current.remaining;
+      timer.running = false;
+      timer.endsAt = null;
+    } else if (action === 'reset') {
+      timer.remaining = timer.duration;
+      timer.running = false;
+      timer.endsAt = null;
+    } else if (action === 'add') {
+      const seconds = Number(payload.seconds);
+      if (Number.isFinite(seconds)) {
+        const next = Math.max(0, current.remaining + seconds);
+        timer.remaining = next;
+        if (timer.running) timer.endsAt = new Date(Date.now() + next * 1000).toISOString();
+      }
+    }
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+    return this.auctionTimerView();
   }
 
   setAuctionActive(active: boolean): void {
@@ -521,6 +602,27 @@ export class JsonStore {
       color: input.color,
     };
     this.db.auction.lots.push(lot);
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+    return lot;
+  }
+
+  createAuctionLotFromDonation(donationId: string): AuctionLot | undefined {
+    const donation = this.getDonation(donationId);
+    if (!donation) return undefined;
+    const title = donation.message.trim() || donation.donorName || 'Лот';
+    const lot = this.createAuctionLot({ title, amount: 0 });
+    this.assignAuctionDonation(lot.id, donationId);
+    return lot;
+  }
+
+  setAuctionLotTotal(id: string, total: number): AuctionLot | undefined {
+    const lot = this.db.auction.lots.find((item) => item.id === id);
+    if (!lot || !Number.isFinite(total)) return undefined;
+    const donations = this.db.auction.contributions
+      .filter((item) => item.lotId === id)
+      .reduce((sum, item) => sum + item.amount, 0);
+    lot.amount = Math.max(0, Math.round((total - donations) * 100) / 100);
     this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
     return lot;
@@ -577,6 +679,15 @@ export class JsonStore {
     return removed;
   }
 
+  private extendAuctionTimer(): void {
+    const timer = this.db.auction.timer;
+    if (!timer.running || !timer.autoExtend) return;
+    const current = this.auctionTimerView().remaining;
+    const next = current + Math.max(0, timer.extendSeconds);
+    timer.remaining = next;
+    timer.endsAt = new Date(Date.now() + next * 1000).toISOString();
+  }
+
   assignAuctionDonation(lotId: string, donationId: string): AuctionContribution | undefined {
     const lot = this.db.auction.lots.find((item) => item.id === lotId);
     const donation = this.getDonation(donationId);
@@ -586,6 +697,7 @@ export class JsonStore {
     if (existing) {
       existing.lotId = lotId;
       existing.amount = donation.amountBase;
+      this.extendAuctionTimer();
       this.db.auction.updatedAt = new Date().toISOString();
       this.saveSoon();
       return existing;
@@ -599,6 +711,7 @@ export class JsonStore {
       createdAt: new Date().toISOString(),
     };
     this.db.auction.contributions.push(contribution);
+    this.extendAuctionTimer();
     this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
     return contribution;

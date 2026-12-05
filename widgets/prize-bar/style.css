@@ -160,7 +160,6 @@ body.preview-scene {
   background: var(--mark-done-bg, var(--mark-bg));
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
-  animation: markRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .mark.burst {
@@ -182,8 +181,8 @@ body.preview-scene {
 
 .combo {
   position: absolute;
-  right: 44px;
-  top: 52px;
+  left: 50%;
+  top: -15px;
   z-index: 4;
   display: inline-flex;
   align-items: center;
@@ -198,6 +197,7 @@ body.preview-scene {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(8px);
+  transform: translateX(-50%);
 }
 
 .combo[hidden] {
@@ -276,15 +276,15 @@ body.preview-scene {
 
 @keyframes comboPulse {
   0% {
-    transform: scale(0.86);
+    transform: translateX(-50%) scale(0.86);
     opacity: 0.5;
   }
   55% {
-    transform: scale(1.08);
+    transform: translateX(-50%) scale(1.08);
     opacity: 1;
   }
   100% {
-    transform: scale(1);
+    transform: translateX(-50%) scale(1);
   }
 }
 

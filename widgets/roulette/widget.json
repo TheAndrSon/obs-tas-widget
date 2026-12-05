@@ -3,39 +3,36 @@
   "name": "Рулетка",
   "description": "Колесо с заданиями и весами. Запускается сегментами призовой полоски, результат уходит в очередь.",
   "version": 1,
-  "size": { "w": 800, "h": 800 },
+  "size": {
+    "w": 800,
+    "h": 800
+  },
   "settings": [
-    {
-      "key": "mode",
-      "type": "select",
-      "label": "Режим колеса",
-      "default": "tasks",
-      "options": [
-        { "value": "tasks", "label": "Задания" },
-        { "value": "auction", "label": "Лоты аукциона" }
-      ],
-      "help": "«Лоты аукциона» берёт участников и веса из вкладки «Аукцион»."
-    },
-    {
-      "key": "format",
-      "type": "select",
-      "label": "Формат прокрутки",
-      "default": "normal",
-      "options": [
-        { "value": "normal", "label": "Обычный" },
-        { "value": "dropout", "label": "Выбывание" }
-      ],
-      "help": "«Выбывание» крутит колесо до последнего участника."
-    },
     {
       "key": "tasks",
       "type": "tasks",
       "label": "Задания",
       "default": [
-        { "id": "task-1", "label": "+10 минут к таймеру", "weight": 3 },
-        { "id": "task-2", "label": "Сыграть трек донатера", "weight": 2 },
-        { "id": "task-3", "label": "Сменить сцену на 5 минут", "weight": 1 },
-        { "id": "task-4", "label": "Сказать комплимент чату", "weight": 2 }
+        {
+          "id": "task-1",
+          "label": "+10 минут к таймеру",
+          "weight": 3
+        },
+        {
+          "id": "task-2",
+          "label": "Сыграть трек донатера",
+          "weight": 2
+        },
+        {
+          "id": "task-3",
+          "label": "Сменить сцену на 5 минут",
+          "weight": 1
+        },
+        {
+          "id": "task-4",
+          "label": "Сказать комплимент чату",
+          "weight": 2
+        }
       ],
       "help": "Вес — относительная вероятность выпадения. Используется в режиме «Задания»."
     },
@@ -63,12 +60,26 @@
       "label": "Палитра лотов",
       "default": "violet",
       "options": [
-        { "value": "violet", "label": "Фиолетовая" },
-        { "value": "pastel", "label": "Пастель" },
-        { "value": "mono", "label": "Один цвет" },
-        { "value": "carnival", "label": "Ярмарка" },
-        { "value": "ocean", "label": "Океан" },
-        { "value": "sunset", "label": "Закат" }
+        {
+          "value": "violet",
+          "label": "Фиолетовая"
+        },
+        {
+          "value": "pastel",
+          "label": "Пастель"
+        },
+        {
+          "value": "carnival",
+          "label": "Ярмарка"
+        },
+        {
+          "value": "ocean",
+          "label": "Океан"
+        },
+        {
+          "value": "sunset",
+          "label": "Закат"
+        }
       ]
     },
     {
@@ -90,12 +101,30 @@
       "label": "Символ огонька",
       "default": "★",
       "options": [
-        { "value": "★", "label": "★ Звезда" },
-        { "value": "✦", "label": "✦ Искра" },
-        { "value": "bulb", "label": "Лампочка" },
-        { "value": "❤", "label": "❤ Сердце" },
-        { "value": "💎", "label": "💎 Алмаз" },
-        { "value": "🎁", "label": "🎁 Подарок" }
+        {
+          "value": "★",
+          "label": "★ Звезда"
+        },
+        {
+          "value": "✦",
+          "label": "✦ Искра"
+        },
+        {
+          "value": "bulb",
+          "label": "Лампочка"
+        },
+        {
+          "value": "❤",
+          "label": "❤ Сердце"
+        },
+        {
+          "value": "💎",
+          "label": "💎 Алмаз"
+        },
+        {
+          "value": "🎁",
+          "label": "🎁 Подарок"
+        }
       ]
     },
     {
@@ -116,26 +145,108 @@
       "max": 24,
       "step": 1
     },
-      { "key": "appearance.opaque", "type": "toggle", "label": "Плотный фон (материал)", "default": false },
-      { "key": "appearance.gradient", "type": "toggle", "label": "Градиент фона", "default": false },
-      { "key": "appearance.gradientTo", "type": "color", "label": "Второй цвет градиента", "default": "#2B2340" },
-      { "key": "appearance.backgroundImage", "type": "text", "label": "Фоновое изображение (URL)", "default": "" },
-      { "key": "appearance.backgroundImageOpacity", "type": "range", "label": "Прозрачность изображения", "default": 0.35, "min": 0, "max": 1, "step": 0.05 },
-      { "key": "appearance.borderWidth", "type": "range", "label": "Обводка", "default": 1, "min": 0, "max": 4, "step": 1 },
-      { "key": "appearance.borderColor", "type": "color", "label": "Цвет обводки", "default": "#FFFFFF" },
+    {
+      "key": "appearance.opaque",
+      "type": "toggle",
+      "label": "Плотный фон (материал)",
+      "default": false
+    },
+    {
+      "key": "appearance.gradient",
+      "type": "toggle",
+      "label": "Градиент фона",
+      "default": false
+    },
+    {
+      "key": "appearance.gradientTo",
+      "type": "color",
+      "label": "Второй цвет градиента",
+      "default": "#2B2340"
+    },
+    {
+      "key": "appearance.backgroundImage",
+      "type": "text",
+      "label": "Фоновое изображение (URL)",
+      "default": ""
+    },
+    {
+      "key": "appearance.backgroundImageOpacity",
+      "type": "range",
+      "label": "Прозрачность изображения",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.borderWidth",
+      "type": "range",
+      "label": "Обводка",
+      "default": 1,
+      "min": 0,
+      "max": 4,
+      "step": 1
+    },
+    {
+      "key": "appearance.borderColor",
+      "type": "color",
+      "label": "Цвет обводки",
+      "default": "#FFFFFF"
+    },
     {
       "key": "wheel.lightColor",
       "type": "color",
       "label": "Цвет огоньков",
       "default": "#FFD166"
     },
-    { "key": "appearance.accent", "type": "color", "label": "Акцент", "default": "#A78BFA" },
-    { "key": "appearance.text", "type": "color", "label": "Цвет текста", "default": "#F2EDE7" },
-    { "key": "appearance.glass", "type": "range", "label": "Стекло: прозрачность → матовость", "default": 0.55, "min": 0, "max": 1, "step": 0.05 },
-    { "key": "appearance.tinted", "type": "toggle", "label": "Тонировать стекло цветом фона", "default": true },
-    { "key": "appearance.tint", "type": "color", "label": "Цвет тонировки", "default": "#17121F" },
-    { "key": "appearance.background", "type": "toggle", "label": "Фон виджета", "default": true }
+    {
+      "key": "appearance.accent",
+      "type": "color",
+      "label": "Акцент",
+      "default": "#A78BFA"
+    },
+    {
+      "key": "appearance.text",
+      "type": "color",
+      "label": "Цвет текста",
+      "default": "#F2EDE7"
+    },
+    {
+      "key": "appearance.glass",
+      "type": "range",
+      "label": "Стекло: прозрачность → матовость",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.tinted",
+      "type": "toggle",
+      "label": "Тонировать стекло цветом фона",
+      "default": true
+    },
+    {
+      "key": "appearance.tint",
+      "type": "color",
+      "label": "Цвет тонировки",
+      "default": "#17121F"
+    },
+    {
+      "key": "appearance.background",
+      "type": "toggle",
+      "label": "Фон виджета",
+      "default": true
+    }
   ],
-  "actions": ["refresh", "test-spin", "spin", "reset"],
-  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+  "actions": [
+    "refresh",
+    "test-spin",
+    "spin",
+    "reset"
+  ],
+  "obs": {
+    "shutdownWhenNotVisible": false,
+    "refreshOnScene": false
+  }
 }

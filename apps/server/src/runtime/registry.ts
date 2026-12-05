@@ -5,6 +5,7 @@ import type { JsonStore } from '../store.js';
 import type { WidgetRuntime } from './types.js';
 import { GoalBarRuntime, PriceTagRuntime } from './linkedWidgets.js';
 import { PrizeBarRuntime, QueueRuntime, RouletteRuntime } from './prize.js';
+import { AuctionWheelRuntime } from './auctionWheel.js';
 
 export class RuntimeRegistry {
   private readonly runtimes = new Map<string, WidgetRuntime>();
@@ -35,6 +36,8 @@ export class RuntimeRegistry {
       runtime = new PrizeBarRuntime(widget, this.store, this.hub, manifest, lookup);
     } else if (widget.type === 'roulette') {
       runtime = new RouletteRuntime(widget, this.store, this.hub, manifest, lookup);
+    } else if (widget.type === 'auction-wheel') {
+      runtime = new AuctionWheelRuntime(widget, this.store, this.hub, manifest, lookup);
     } else if (widget.type === 'queue') {
       runtime = new QueueRuntime(widget, this.store, this.hub, manifest, lookup);
     } else {

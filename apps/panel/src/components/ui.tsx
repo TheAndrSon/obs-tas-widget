@@ -37,8 +37,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div className="toast-host" aria-live="polite">
-        {items.map((item) => (
-          <div key={item.id} className={`toast toast-${item.tone}`}>
+        {items.slice(-3).map((item, index, visible) => (
+          <div
+            key={item.id}
+            className={`toast toast-${item.tone} ${index === 0 && visible.length === 3 ? 'toast-fade' : ''}`}
+          >
             {item.message}
           </div>
         ))}

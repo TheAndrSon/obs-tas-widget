@@ -27,6 +27,7 @@ type WidgetState = {
   donationHold: number;
   donationSpeed: number;
   endedMessage: string;
+  caption: string;
   appearance: WidgetAppearance;
 };
 
@@ -61,6 +62,7 @@ const priceEl = document.getElementById('price')!;
 const timerEl = document.getElementById('timer')!;
 const timerBar = document.getElementById('timerBar')!;
 const endedEl = document.getElementById('ended')!;
+const captionEl = document.getElementById('caption')!;
 const priceValue = document.getElementById('priceValue')!;
 const priceCurrency = document.getElementById('priceCurrency')!;
 const timerFill = document.getElementById('timerFill')!;
@@ -109,6 +111,7 @@ const PREVIEW_STATE: WidgetState = {
   donationHold: 2.7,
   donationSpeed: 320,
   endedMessage: 'время вышло!',
+  caption: 'до конца эфира',
   appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55, tint: '#17121F', tinted: true },
 };
 
@@ -181,6 +184,7 @@ function applyState(next: WidgetState): void {
   priceEl.classList.toggle('no-bg', !next.panelBackground);
 
   endedEl.textContent = next.endedMessage;
+  captionEl.textContent = next.caption || 'до конца эфира';
   endedEl.hidden = next.remaining > 0;
   panel.classList.toggle('ended', next.remaining <= 0);
 }
@@ -310,6 +314,8 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
   const donationOverlay = getPath(config, 'appearance.donationOverlay');
   const format = getPath(config, 'timer.timeFormat');
   const showBar = getPath(config, 'timer.showBar');
+  const caption = getPath(config, 'messages.caption');
+  const appearanceConfig = (config.appearance ?? {}) as Partial<WidgetAppearance>;
 
   const next: WidgetState = {
     ...state,
@@ -323,8 +329,10 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
       typeof donationOverlay === 'boolean' ? donationOverlay : state.donationOverlay,
     timeFormat: format === 'ddhhmmss' ? 'ddhhmmss' : format === 'hhmmss' ? 'hhmmss' : state.timeFormat,
     showTimerBar: typeof showBar === 'boolean' ? showBar : state.showTimerBar,
+    caption: typeof caption === 'string' ? caption : state.caption,
     appearance: {
       ...state.appearance,
+      ...appearanceConfig,
       accent: typeof accent === 'string' ? accent : state.appearance.accent,
       text: typeof text === 'string' ? text : state.appearance.text,
       glass: typeof glass === 'number' ? glass : state.appearance.glass,

@@ -1,9 +1,8 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import Catalog from './pages/Catalog';
 import Dashboard from './pages/Dashboard';
 import AuctionPage from './pages/Auction';
-import WheelPage from './pages/Wheel';
 import SlovotronPage from './pages/Slovotron';
 import Integrations from './pages/Integrations';
 import HistoryPage from './pages/History';
@@ -19,7 +18,7 @@ export default function App() {
         <Route path="widgets/:id" element={<WidgetPage />} />
         <Route path="integrations" element={<Integrations />} />
         <Route path="auction" element={<AuctionPage />} />
-        <Route path="wheel" element={<WheelPage />} />
+        <Route path="wheel" element={<Navigate to="/auction?view=wheel" replace />} />
         <Route path="slovotron" element={<SlovotronPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="settings" element={<SettingsPage />} />

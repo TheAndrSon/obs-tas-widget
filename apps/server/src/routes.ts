@@ -297,6 +297,19 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     return store.getAuction();
   });
 
+  app.post('/api/auction/timer', async (request: FastifyRequest) => {
+    const body = (request.body ?? {}) as {
+      action?: 'start' | 'pause' | 'reset' | 'set' | 'add' | 'config';
+      seconds?: number;
+      duration?: number;
+      autoExtend?: boolean;
+      extendSeconds?: number;
+    };
+    const action = body.action ?? 'pause';
+    store.auctionTimerAction(action, body);
+    return store.getAuction();
+  });
+
   app.get('/api/auction/history', async () => store.listAuctionHistory());
 
   app.delete('/api/auction/history/:id', async (request: FastifyRequest) => {
@@ -349,6 +362,17 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     return reply.code(201).send(store.getAuction());
   });
 
+  app.post('/api/auction/lots/from-donation', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = (request.body ?? {}) as { donationId?: string };
+    if (!body.donationId) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Укажите донат' } });
+    }
+    const lot = store.createAuctionLotFromDonation(body.donationId);
+    if (!lot) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Донат не найден' } });
+    await store.persist();
+    return reply.code(201).send(store.getAuction());
+  });
+
   app.patch('/api/auction/lots/:id', async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
     const body = (request.body ?? {}) as Record<string, unknown>;
@@ -373,13 +397,16 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
 
   app.post('/api/auction/lots/:id/amount', async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
-    const body = (request.body ?? {}) as { amount?: number; mode?: 'add' | 'set' };
+    const body = (request.body ?? {}) as { amount?: number; mode?: 'add' | 'set' | 'total' };
     const amount = Number(body.amount);
     if (!Number.isFinite(amount)) {
       return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Укажите сумму' } });
     }
     if (body.mode === 'set') {
       const lot = store.updateAuctionLot(id, { amount });
+      if (!lot) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Лот не найден' } });
+    } else if (body.mode === 'total') {
+      const lot = store.setAuctionLotTotal(id, amount);
       if (!lot) return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Лот не найден' } });
     } else {
       const lot = store.addAuctionLotAmount(id, amount);

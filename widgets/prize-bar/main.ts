@@ -60,6 +60,8 @@ if (sceneBackdrop) document.body.classList.add('preview-scene');
 let state: State | null = null;
 let marksKey = '';
 let firstPaint = true;
+let displayedPassed = 0;
+const activationTimers: number[] = [];
 let comboTimer: number | null = null;
 let comboValue = 0;
 let flashTimer: number | null = null;
@@ -114,7 +116,7 @@ function buildMarks(next: State): void {
   if (key === marksKey) {
     for (const mark of marksEl.children) {
       const index = Number((mark as HTMLElement).dataset.index);
-      mark.classList.toggle('done', index <= next.passed);
+      mark.classList.toggle('done', index <= displayedPassed);
     }
     return;
   }
@@ -133,7 +135,7 @@ function buildMarks(next: State): void {
     } else {
       mark.textContent = next.symbol;
     }
-    mark.classList.toggle('done', index <= next.passed);
+    mark.classList.toggle('done', index <= displayedPassed);
     marksEl.appendChild(mark);
   }
 }
@@ -181,29 +183,42 @@ function showCombo(next: State, delta: number): void {
   );
 }
 
-function triggerReward(next: State, previousPassed: number): void {
-  const delta = next.passed - previousPassed;
-  if (delta <= 0) return;
-  if (next.rewardEffect) {
-    for (let index = previousPassed + 1; index <= next.passed; index += 1) {
-      const mark = marksEl.querySelector<HTMLElement>(`[data-index="${index}"]`);
-      if (mark && next.pulseMarks) {
-        mark.classList.add('burst');
-        window.setTimeout(() => mark.classList.remove('burst'), next.rewardDuration * 1000);
-      }
-      spawnReward(index, next, Math.min(0.35, (index - previousPassed - 1) * 0.12));
+function clearActivationTimers(): void {
+  for (const timer of activationTimers) window.clearTimeout(timer);
+  activationTimers.length = 0;
+  if (comboTimer) window.clearTimeout(comboTimer);
+  if (flashTimer) window.clearTimeout(flashTimer);
+  comboTimer = null;
+  flashTimer = null;
+  comboEl.hidden = true;
+  comboValue = 0;
+}
+
+function activateSegment(index: number, next: State): void {
+  if (index <= displayedPassed) return;
+  displayedPassed = index;
+  const mark = marksEl.querySelector<HTMLElement>(`[data-index="${index}"]`);
+  if (mark) {
+    mark.classList.add('done');
+    if (next.pulseMarks) {
+      mark.classList.remove('burst');
+      void mark.offsetWidth;
+      mark.classList.add('burst');
+      window.setTimeout(() => mark.classList.remove('burst'), next.rewardDuration * 1000);
     }
   }
+  if (next.rewardEffect) spawnReward(index, next, 0);
   if (next.flashBar) {
     card.classList.add('flash');
     if (flashTimer) window.clearTimeout(flashTimer);
     flashTimer = window.setTimeout(() => card.classList.remove('flash'), next.rewardDuration * 1000);
   }
-  showCombo(next, delta);
+  showCombo(next, 1);
 }
 
 function render(next: State): void {
-  const previousPassed = state?.passed ?? next.passed;
+  const previousRaised = state?.raised ?? next.raised;
+  const previousInterval = state?.interval ?? next.interval;
   state = next;
   applyAppearance(next);
   const pct = Math.min(100, (next.raised / next.max) * 100);
@@ -211,10 +226,34 @@ function render(next: State): void {
   ghost.style.width = `${pct}%`;
   fill.style.transitionDuration = firstPaint ? '0ms' : `${next.fillDuration}s`;
   fill.style.width = `${pct}%`;
-  buildMarks(next);
   card.classList.toggle('no-bg', !next.panelBackground);
   card.classList.toggle('no-ticks', !next.showTicks);
-  if (!firstPaint) triggerReward(next, previousPassed);
+
+  if (firstPaint) {
+    displayedPassed = next.passed;
+    buildMarks(next);
+  } else if (next.raised < previousRaised || next.passed < displayedPassed) {
+    clearActivationTimers();
+    displayedPassed = next.passed;
+    buildMarks(next);
+  } else if (next.interval !== previousInterval) {
+    clearActivationTimers();
+    displayedPassed = next.passed;
+    buildMarks(next);
+  } else {
+    buildMarks(next);
+    if (next.raised > previousRaised) {
+      const from = Math.max(displayedPassed, Math.floor(previousRaised / next.interval));
+      const delta = next.raised - previousRaised;
+      for (let index = from + 1; index <= next.passed; index += 1) {
+        const target = index * next.interval;
+        const progress = Math.max(0, Math.min(1, (target - previousRaised) / delta));
+        const delay = progress * next.fillDuration * 1000;
+        const timer = window.setTimeout(() => activateSegment(index, next), delay);
+        activationTimers.push(timer);
+      }
+    }
+  }
   firstPaint = false;
 }
 

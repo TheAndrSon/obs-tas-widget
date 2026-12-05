@@ -202,6 +202,13 @@ body.preview-scene {
   text-transform: uppercase;
 }
 
+.result-image {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .result strong {
   max-width: 520px;
   font-size: 40px;

@@ -34,6 +34,7 @@ import { api, type WidgetDetail } from '../api';
 import { DonationHistory } from '../components/DonationHistory';
 import { SettingsForm } from '../components/SettingsForm';
 import { Sheet } from '../components/Sheet';
+import { useConfirm } from '../components/Confirm';
 import {
   Button,
   Card,
@@ -55,7 +56,8 @@ const LOGIC_GROUPS: Record<string, string[]> = {
   'price-tag': ['source', 'label'],
   'goal-bar': ['donations', 'source', 'goal'],
   'prize-bar': ['donations', 'source', 'roulette', 'prize'],
-  roulette: ['mode', 'format', 'tasks', 'spin'],
+  roulette: ['tasks', 'spin'],
+  'auction-wheel': ['format', 'spin'],
   queue: ['roulette', 'queue'],
 };
 const DESIGN_GROUPS = ['appearance', 'wheel'];
@@ -77,6 +79,7 @@ export default function WidgetPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [detail, setDetail] = useState<WidgetDetail | null>(null);
   const [error, setError] = useState('');
@@ -169,7 +172,14 @@ export default function WidgetPage() {
       toast('Сначала выберите таймер-источник', 'error');
       return;
     }
-    if (!window.confirm('Сбросить полученные донаты и обнулить полоску? История донатов сохранится.')) {
+    if (
+      !(await confirm({
+        title: 'Сбросить прогресс',
+        message: 'Сбросить полученные донаты и обнулить полоску? История донатов сохранится.',
+        confirmLabel: 'Сбросить',
+        danger: true,
+      }))
+    ) {
       return;
     }
     setBusy('reset-goal');
@@ -244,13 +254,22 @@ export default function WidgetPage() {
       await api.deleteQueueItem(id, itemId);
       const fresh = await api.widget(id);
       setDetail(fresh);
-      toast('Задание убрано из очереди');
+      toast('Задание выполнено');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     }
   };
 
-  const rotateToken = async () => {    if (!window.confirm('Старая ссылка перестанет работать. Продолжить?')) return;
+  const rotateToken = async () => {
+    if (
+      !(await confirm({
+        title: 'Новая ссылка',
+        message: 'Старая ссылка перестанет работать. Продолжить?',
+        confirmLabel: 'Обновить ссылку',
+      }))
+    ) {
+      return;
+    }
     try {
       const updated = await api.rotateToken(id);
       setDetail((current) => (current ? { ...current, ...updated } : current));
@@ -261,7 +280,16 @@ export default function WidgetPage() {
   };
 
   const removeWidget = async () => {
-    if (!window.confirm('Удалить виджет и всю историю донатов? Действие необратимо.')) return;
+    if (
+      !(await confirm({
+        title: 'Удалить виджет',
+        message: 'Удалить виджет и всю историю донатов? Действие необратимо.',
+        confirmLabel: 'Удалить',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
     try {
       await api.deleteWidget(id);
       toast('Виджет удалён');
@@ -287,6 +315,7 @@ export default function WidgetPage() {
   const goalBar = detail.type === 'goal-bar' ? (detail.state as GoalBarState | null) : null;
   const prizeBar = detail.type === 'prize-bar' ? (detail.state as PrizeBarState | null) : null;
   const roulette = detail.type === 'roulette' ? (detail.state as RouletteState | null) : null;
+  const auctionWheel = detail.type === 'auction-wheel' ? (detail.state as RouletteState | null) : null;
   const queue = detail.type === 'queue' ? (detail.state as QueueState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
@@ -510,7 +539,9 @@ export default function WidgetPage() {
                         ? 'Сегменты, символы и рулетка'
                         : roulette
                           ? 'Задания и скорость прокрута'
-                          : 'Источник и заголовок'
+                          : auctionWheel
+                            ? 'Формат, скорость и результат'
+                            : 'Источник и заголовок'
               }
               onClick={() => setView('logic')}
             />
@@ -520,11 +551,11 @@ export default function WidgetPage() {
               text="Стекло, цвет, фон и анимация"
               onClick={() => setView('design')}
             />
-            {roulette ? (
+            {roulette || auctionWheel ? (
               <MenuCard
                 icon={<FlaskConical size={20} />}
                 title="Тест-прокрут"
-                text="Запустить рулетку вручную"
+                text="Запустить колесо вручную"
                 busy={busy === 'test-spin'}
                 onClick={() => void run('test-spin')}
               />
@@ -593,69 +624,73 @@ export default function WidgetPage() {
       ) : null}
 
       {view === 'design' ? (
-        <>
-          <Card padded={false}>
-            <div className="preview-head">
-              <span>Превью · живые настройки без сохранения</span>
-              <div className="preview-actions">
-                {timer ? (
+        <div className="design-layout">
+          <div className="design-preview">
+            <Card padded={false}>
+              <div className="preview-head">
+                <span>Превью · живые настройки без сохранения</span>
+                <div className="preview-actions">
+                  {timer ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={<FlaskConical size={14} />}
+                      onClick={triggerPreviewDonation}
+                    >
+                      Тест анимации
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
-                    variant="secondary"
-                    icon={<FlaskConical size={14} />}
-                    onClick={triggerPreviewDonation}
+                    variant="ghost"
+                    icon={<RefreshCw size={14} />}
+                    onClick={() => setPreviewKey((key) => key + 1)}
                   >
-                    Тест анимации
+                    Обновить
                   </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<RefreshCw size={14} />}
-                  onClick={() => setPreviewKey((key) => key + 1)}
-                >
-                  Обновить
-                </Button>
-                <a className="btn btn-ghost btn-sm" href={detail.url} target="_blank" rel="noreferrer">
-                  <ExternalLink size={14} />
-                  <span>Открыть</span>
-                </a>
+                  <a className="btn btn-ghost btn-sm" href={detail.url} target="_blank" rel="noreferrer">
+                    <ExternalLink size={14} />
+                    <span>Открыть</span>
+                  </a>
+                </div>
               </div>
-            </div>
-            <div className="preview-checker">
-              <div className="preview-ratio">
-                <iframe
-                  key={previewKey}
-                  ref={previewRef}
-                  src={`${detail.url}?scene=1${timer || roulette ? '&demo=1' : ''}&v=${previewKey}`}
-                  title="Превью виджета"
-                />
+              <div className="preview-checker">
+                <div className="preview-ratio">
+                  <iframe
+                    key={previewKey}
+                    ref={previewRef}
+                    src={`${detail.url}?scene=1${detail.type === 'auction-wheel' ? '&always=1' : ''}${timer || roulette ? '&demo=1' : ''}&v=${previewKey}`}
+                    title="Превью виджета"
+                  />
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
 
-          <SettingsForm
-            manifest={detail.manifest}
-            config={detail.config}
-            saving={saving}
-            groups={DESIGN_GROUPS}
-            widgets={allWidgets}
-            onDraftChange={sendPreviewConfig}
-            onSave={saveSettings}
-          />
-          <Card className="placeholder-card">
-            <span className="placeholder-icon">
-              <Palette size={24} />
-            </span>
-            <div>
-              <h2>Глубокие настройки дизайна</h2>
-              <p className="muted">
-                Стекло, плотный материал, градиент, фоновое изображение, скругление и обводка
-                применяются в превью сразу. Свободный редактор текста и загрузка фона файлом — следующий шаг.
-              </p>
-            </div>
-          </Card>
-        </>
+          <div className="design-settings">
+            <SettingsForm
+              manifest={detail.manifest}
+              config={detail.config}
+              saving={saving}
+              groups={DESIGN_GROUPS}
+              widgets={allWidgets}
+              onDraftChange={sendPreviewConfig}
+              onSave={saveSettings}
+            />
+            <Card className="placeholder-card">
+              <span className="placeholder-icon">
+                <Palette size={24} />
+              </span>
+              <div>
+                <h2>Глубокие настройки дизайна</h2>
+                <p className="muted">
+                  Стекло, плотный материал, градиент, фоновое изображение, скругление и обводка
+                  применяются в превью сразу. Свободный редактор текста и загрузка фона файлом — следующий шаг.
+                </p>
+              </div>
+            </Card>
+          </div>
+        </div>
       ) : null}
 
       {view === 'donations' && timer ? (
@@ -676,7 +711,7 @@ export default function WidgetPage() {
                   <span className="queue-manage-index">{index + 1}</span>
                   <span className="queue-manage-text">{item.text}</span>
                   <Button size="sm" variant="ghost" onClick={() => void removeQueueItem(item.id)}>
-                    Убрать
+                    Выполнено
                   </Button>
                 </div>
               ))}
