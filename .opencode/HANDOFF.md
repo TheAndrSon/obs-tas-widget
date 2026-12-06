@@ -14,11 +14,11 @@
 
 - Dev-сервер: http://127.0.0.1:4780
 - Панель: http://127.0.0.1:5173/app/
-- OBS 33 запущен, WebSocket `4455`, активная сцена **«OBS Auction»**.
-  - Текущая коллекция «Безымянный» очищена по подтверждению пользователя; созданы три сцены: `OBS Widgets Final`, `OBS Prize`, `OBS Auction`.
-  - `OBS Prize`: `Prize Bar` 960×220, `Prize Roulette` 800×800, `Prize Queue` 600×266.
-  - `OBS Auction`: `Auction Wheel` 800×800, открывается постоянно для тестирования.
-  - Снимок прежней коллекции до очистки: `%TEMP%\opencode\obs-scenes-before-rebuild-1796512135492.json`; первоначальный аудит: `%TEMP%\opencode\obs-scenes-backup-2026-12-06.json`.
+- OBS 33 запущен, WebSocket `4455`, активная сцена **«OBS TEST»**.
+  - Текущая коллекция «Безымянный» очищена по подтверждению пользователя; собрана одна общая сцена `OBS TEST` со всеми семью виджетами.
+  - `OBS TEST`: `Test Timer`, `Test Price`, `Test Goal`, `Test Prize Bar`, `Test Prize Roulette`, `Test Queue`, `Test Auction Wheel`.
+  - Снимок прежней коллекции до очистки: `%TEMP%\opencode\obs-scenes-before-test-scene-1796528329004.json`; предыдущие снимки: `obs-scenes-before-rebuild-1796512135492.json`, `obs-scenes-backup-2026-12-06.json`.
+  - Скриншот собранной сцены: `%TEMP%\opencode\obs-test-scene.png`.
 
 URL виджетов:
 
