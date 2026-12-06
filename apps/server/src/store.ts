@@ -861,9 +861,11 @@ export class JsonStore {
       lots,
     };
     this.db.auctionHistory.unshift(entry);
-    this.db.auction.winner = winner;
-    this.db.auction.active = false;
-    this.db.auction.updatedAt = new Date().toISOString();
+    this.db.auction = {
+      ...defaultAuction(),
+      name: this.db.auction.name,
+      number: this.db.auction.number + 1,
+    };
     this.saveSoon();
     return entry;
   }

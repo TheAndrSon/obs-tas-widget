@@ -80,7 +80,7 @@ body.embed {
   z-index: 6;
   max-width: 620px;
   overflow: hidden;
-  color: color-mix(in srgb, var(--text) 54%, transparent);
+  color: color-mix(in srgb, var(--text) 60%, var(--glass-tint));
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -256,7 +256,7 @@ body.embed {
 }
 
 .result-label {
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: color-mix(in srgb, var(--text) 60%, var(--glass-tint));
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.2em;

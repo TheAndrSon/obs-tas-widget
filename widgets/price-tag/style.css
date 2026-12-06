@@ -87,7 +87,7 @@ body.preview-scene {
 .currency {
   font-size: 32px;
   font-weight: 700;
-  opacity: 0.9;
+  opacity: 1;
 }
 
 .label {
@@ -95,7 +95,8 @@ body.preview-scene {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  opacity: 0.5;
+  color: color-mix(in srgb, var(--text) 70%, var(--glass-tint));
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

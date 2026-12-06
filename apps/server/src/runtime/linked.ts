@@ -26,13 +26,24 @@ export function readAppearance(config: Record<string, unknown>): WidgetAppearanc
     gradient: bool('appearance.gradient', false),
     gradientTo: string('appearance.gradientTo', '#2B2340'),
     backgroundImage: string('appearance.backgroundImage', ''),
+    backgroundImageEnabled: bool('appearance.backgroundImageEnabled', true),
     backgroundImageOpacity: number('appearance.backgroundImageOpacity', 0.35),
+    backgroundImageDim: number('appearance.backgroundImageDim', 0),
+    backgroundImageX: number('appearance.backgroundImageX', 50),
+    backgroundImageY: number('appearance.backgroundImageY', 50),
     radius: (() => {
       const value = getPath(config, 'appearance.radius');
       return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
     })(),
     borderWidth: number('appearance.borderWidth', 1),
     borderColor: string('appearance.borderColor', '#FFFFFF'),
+    borderStyle: string('appearance.borderStyle', 'solid') === 'neon' ? 'neon' : 'solid',
+    borderFlicker: bool('appearance.borderFlicker', false),
+    shadow: bool('appearance.shadow', false),
+    shadowStrength: number('appearance.shadowStrength', 0.45),
+    contentTransparency: number('appearance.contentTransparency', 0),
+    barOutlineWidth: number('appearance.barOutlineWidth', 0),
+    barOutlineColor: string('appearance.barOutlineColor', 'rgba(255, 255, 255, 0.28)'),
   };
 }
 

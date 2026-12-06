@@ -1,0 +1,48 @@
+/*
+ * Общая «хромовая» часть оформления виджетов.
+ * Подключается из main.ts каждого виджета и перекрывает локальные
+ * правила рамки/тени, чтобы обводка не уменьшала содержимое.
+ */
+
+html {
+  scrollbar-gutter: stable;
+}
+
+.glass {
+  border: 0 !important;
+  outline: var(--panel-outline-width, 1px) solid var(--panel-outline-color, rgba(255, 255, 255, 0.12)) !important;
+  outline-offset: 0 !important;
+  box-shadow: var(--panel-box-shadow, none) !important;
+}
+
+body .glass.no-bg {
+  background: transparent !important;
+  outline-color: var(--panel-outline-color, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow: var(--panel-box-shadow, none) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.glass::after {
+  background-position: var(--panel-image-x, 50%) var(--panel-image-y, 50%) !important;
+  filter: brightness(calc(1 - var(--panel-image-dim, 0)));
+}
+
+body .glass.no-bg::after {
+  display: block !important;
+}
+
+.glass.no-image::after {
+  display: none !important;
+}
+
+/* У цены за минуту всегда собственный фон, фоновое изображение панели к ней не применяется. */
+.glass.price::after,
+.price.glass::after {
+  display: none !important;
+}
+
+body.neon-flicker .glass {
+  filter: brightness(0.45) saturate(0.8);
+  transition: filter 0.06s linear;
+}

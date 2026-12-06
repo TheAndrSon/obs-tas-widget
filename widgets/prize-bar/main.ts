@@ -1,4 +1,6 @@
+import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+import { shouldApplyLiveState } from '../shared/design';
 
 type Appearance = PanelAppearance;
 
@@ -309,6 +311,7 @@ function connect(): void {
   socket.onmessage = (event) => {
     try {
       const message = JSON.parse(event.data as string) as { type: string; payload: unknown };
+      if (!shouldApplyLiveState(message.type)) return;
       if (message.type === 'hello') {
         render((message.payload as { state: State }).state);
       } else if (message.type === 'state') {

@@ -1,4 +1,6 @@
+import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+import { shouldApplyLiveState } from '../shared/design';
 
 type Appearance = PanelAppearance;
 
@@ -81,6 +83,7 @@ function connect(): void {
   socket.onmessage = (event) => {
     try {
       const message = JSON.parse(event.data as string) as { type: string; payload: unknown };
+      if (!shouldApplyLiveState(message.type)) return;
       if (message.type === 'hello') {
         render((message.payload as { state: State }).state);
       } else if (message.type === 'state') {
@@ -115,6 +118,6 @@ window.addEventListener('message', (event) => {
     title: data.config.queue?.title ?? base.title,
     size: data.config.queue?.size === 'narrow' ? 'narrow' : 'standard',
     panelBackground: data.config.appearance?.background !== false,
-    appearance: data.config.appearance ?? base.appearance,
+    appearance: { ...base.appearance, ...(data.config.appearance ?? {}) },
   });
 });

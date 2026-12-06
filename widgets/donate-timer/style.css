@@ -68,17 +68,40 @@ body.preview-scene {
 /* ---------------------------------------------------------------- цена */
 
 .price {
-  position: absolute;
-  left: calc(var(--price-x, 4) * 1%);
-  top: calc(var(--price-y, 6) * 1%);
+  position: absolute !important;
+  width: max-content;
+  max-width: 90%;
+  left: calc(var(--price-x, 50) * 1%);
+  top: calc(var(--price-y, 50) * 1%);
+  transform: translate(-50%, -50%);
   height: 78px;
   padding: 0 30px;
   border-radius: 999px;
   display: flex;
   align-items: baseline;
   gap: 8px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--price-tint, var(--glass-tint)) calc(var(--price-alpha, 0.35) * 100%), transparent);
   opacity: 0;
   animation: fadeIn 0.5s 0.1s ease-out forwards;
+  touch-action: none;
+}
+
+body .price.no-bg {
+  background: transparent !important;
+  outline-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.price-draggable .price {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+body.price-draggable .price:active {
+  cursor: grabbing;
 }
 
 .price-value {
@@ -93,7 +116,7 @@ body.preview-scene {
 .price-cur {
   font-size: 26px;
   font-weight: 700;
-  opacity: 0.9;
+  opacity: 1;
 }
 
 .price-unit {
@@ -101,7 +124,8 @@ body.preview-scene {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  opacity: 0.5;
+  color: color-mix(in srgb, var(--text) 62%, var(--glass-tint));
+  opacity: 1;
   transform: translateY(-2px);
 }
 
@@ -140,13 +164,17 @@ body.preview-scene {
 }
 
 .caption {
-  font-size: 15px;
+  font-size: var(--caption-size, 15px);
   font-weight: 600;
   letter-spacing: 0.44em;
   text-indent: 0.44em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: color-mix(in srgb, var(--text) 65%, var(--glass-tint));
   margin-bottom: 14px;
+}
+
+.caption[hidden] {
+  display: none;
 }
 
 .timer {
@@ -267,9 +295,10 @@ body.preview-scene {
   width: 100%;
   height: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--text) 12%, var(--glass-tint));
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 0 0 var(--bar-outline-width, 0px) var(--bar-outline-color, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
     inset 0 2px 6px rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
@@ -281,7 +310,7 @@ body.preview-scene {
   border-radius: inherit;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--accent) 55%, transparent),
+    color-mix(in srgb, var(--accent) 70%, white),
     var(--accent)
   );
   box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
@@ -315,7 +344,7 @@ body.preview-scene {
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text) 62%, transparent);
+  color: color-mix(in srgb, var(--text) 65%, var(--glass-tint));
 }
 
 .goal-stage {
@@ -326,7 +355,7 @@ body.preview-scene {
   font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--text) 82%, transparent);
+  color: color-mix(in srgb, var(--text) 86%, var(--glass-tint));
 }
 
 .goal-bar {
@@ -336,7 +365,7 @@ body.preview-scene {
 .goal-bar > i {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.35),
+    color-mix(in srgb, var(--accent) 70%, white),
     var(--accent)
   );
 }

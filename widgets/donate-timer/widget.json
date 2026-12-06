@@ -58,11 +58,11 @@
       ]
     },
     {
-      "key": "timer.showPrice",
+      "key": "appearance.showPrice",
       "type": "toggle",
       "label": "Показывать цену за минуту в таймере",
       "default": false,
-      "help": "Положение цены настраивается в разделе «Дизайн»."
+      "help": "Цену можно перетащить мышкой прямо на превью в разделе «Дизайн»."
     },
     {
       "key": "price.base",
@@ -113,13 +113,6 @@
       "type": "toggle",
       "label": "Автоматическая смена цены",
       "default": false
-    },
-    {
-      "key": "price.schedule.timezone",
-      "type": "text",
-      "label": "Часовой пояс",
-      "default": "Europe/Moscow",
-      "placeholder": "Europe/Moscow"
     },
     {
       "key": "price.schedule.catchUp",
@@ -264,19 +257,53 @@
       "key": "appearance.priceX",
       "type": "number",
       "label": "Цена: позиция X, %",
-      "default": 4,
+      "default": 50,
       "min": 0,
       "max": 100,
-      "step": 1
+      "step": 1,
+      "help": "Можно перетащить цену мышкой на превью."
     },
     {
       "key": "appearance.priceY",
       "type": "number",
       "label": "Цена: позиция Y, %",
-      "default": 6,
+      "default": 50,
       "min": 0,
       "max": 100,
-      "step": 1
+      "step": 1,
+      "help": "Можно перетащить цену мышкой на превью."
+    },
+    {
+      "key": "appearance.priceBackground",
+      "type": "toggle",
+      "label": "Фон цены за минуту",
+      "default": true,
+      "help": "Отдельный фон только у блока цены. Фоновое изображение виджета к нему не применяется."
+    },
+    {
+      "key": "appearance.priceOpacity",
+      "type": "range",
+      "label": "Плотность фона цены",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "appearance.priceTint",
+      "type": "color",
+      "label": "Цвет фона цены",
+      "default": "#17121F"
+    },
+    {
+      "key": "appearance.captionSize",
+      "type": "range",
+      "label": "Размер текста над таймером, px",
+      "default": 15,
+      "min": 8,
+      "max": 36,
+      "step": 1,
+      "help": "Если текст пустой, заголовок не показывается."
     },
     {
       "key": "appearance.donationOverlay",

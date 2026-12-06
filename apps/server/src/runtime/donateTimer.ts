@@ -13,6 +13,7 @@ import {
 } from '@obs-widgets/core';
 import type { RealtimeHub } from '../realtime.js';
 import type { JsonStore } from '../store.js';
+import { readAppearance } from './linked.js';
 import type { ActionResult, RuntimeState, WidgetRuntime } from './types.js';
 
 type TimerState = {
@@ -148,22 +149,20 @@ export class DonateTimerRuntime implements WidgetRuntime {
       totalDonated: goalRaised,
       timeFormat,
       showTimerBar: this.bool('timer.showBar', true),
-      showPrice: this.bool('timer.showPrice', this.bool('appearance.showPrice', false)),
-      priceX: this.number('appearance.priceX', 4),
-      priceY: this.number('appearance.priceY', 6),
+      showPrice: this.bool('appearance.showPrice', this.bool('timer.showPrice', false)),
+      priceX: this.number('appearance.priceX', 50),
+      priceY: this.number('appearance.priceY', 50),
+      priceBackground: this.bool('appearance.priceBackground', true),
+      priceOpacity: this.number('appearance.priceOpacity', 0.35),
+      priceTint: this.string('appearance.priceTint', '#17121F'),
+      captionSize: this.number('appearance.captionSize', 15),
       panelBackground: this.bool('appearance.background', true),
       donationOverlay: this.bool('appearance.donationOverlay', true),
       donationHold: this.number('appearance.donationHold', 2.7),
       donationSpeed: this.number('appearance.donationSpeed', 320),
       endedMessage: this.string('messages.ended', 'время вышло!'),
       caption: this.string('messages.caption', 'До конца эфира'),
-      appearance: {
-        accent: this.string('appearance.accent', '#A78BFA'),
-        text: this.string('appearance.text', '#F2EDE7'),
-        glass: this.number('appearance.glass', 0.55),
-        tint: this.string('appearance.tint', '#17121F'),
-        tinted: this.bool('appearance.tinted', true),
-      },
+      appearance: readAppearance(this.widget.config),
     };
   }
 
@@ -252,7 +251,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
       rules,
       lastRuns: this.state.lastRuleRuns,
       now: new Date(),
-      timeZone: this.string('price.schedule.timezone', 'Europe/Moscow'),
+      timeZone: 'Europe/Moscow',
       catchUp: Boolean(getPath(this.widget.config, 'price.schedule.catchUp')),
       enabled,
     });

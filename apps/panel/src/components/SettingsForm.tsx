@@ -55,11 +55,26 @@ const GROUP_ORDER = [
 const APPEARANCE_SECTIONS = [
   {
     title: 'Фон',
-    keys: ['background', 'backgroundImage', 'backgroundImageOpacity', 'gradient', 'gradientTo'],
+    keys: [
+      'background',
+      'backgroundImage',
+      'backgroundImageEnabled',
+      'backgroundImageX',
+      'backgroundImageY',
+      'backgroundImageOpacity',
+      'backgroundImageDim',
+      'gradient',
+      'gradientTo',
+    ],
   },
   { title: 'Материал', keys: ['opaque', 'glass', 'tinted', 'tint'] },
-  { title: 'Цвета', keys: ['accent', 'text'] },
-  { title: 'Форма и рамка', keys: ['radius', 'borderWidth', 'borderColor'] },
+  { title: 'Цвета и прозрачность', keys: ['accent', 'text', 'contentTransparency'] },
+  {
+    title: 'Форма, тень и обводка',
+    keys: ['radius', 'shadow', 'shadowStrength', 'borderWidth', 'borderColor', 'borderStyle', 'borderFlicker', 'barOutlineWidth', 'barOutlineColor'],
+  },
+  { title: 'Цена за минуту', keys: ['showPrice', 'priceX', 'priceY', 'priceBackground', 'priceOpacity', 'priceTint'] },
+  { title: 'Заголовок таймера', keys: ['captionSize'] },
   { title: 'Изображение награды', keys: ['imageUrl'] },
 ];
 
@@ -71,6 +86,7 @@ export function SettingsForm({
   groups: visibleGroups,
   widgets = [],
   onDraftChange,
+  previewPatch,
 }: {
   manifest: WidgetManifest;
   config: Record<string, unknown>;
@@ -79,6 +95,7 @@ export function SettingsForm({
   groups?: string[];
   widgets?: Array<{ id: string; name: string; type: string }>;
   onDraftChange?: (config: Record<string, unknown>) => void;
+  previewPatch?: { values: Record<string, unknown>; nonce: number };
 }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(() => structuredClone(config));
   const [dirty, setDirty] = useState(false);
@@ -87,6 +104,16 @@ export function SettingsForm({
     setDraft(structuredClone(config));
     setDirty(false);
   }, [config]);
+
+  useEffect(() => {
+    if (!previewPatch) return;
+    setDraft((current) => {
+      const next = structuredClone(current);
+      for (const [key, value] of Object.entries(previewPatch.values)) setPath(next, key, value);
+      return next;
+    });
+    setDirty(true);
+  }, [previewPatch?.nonce]);
 
   useEffect(() => {
     if (dirty) onDraftChange?.(draft);
@@ -129,14 +156,20 @@ export function SettingsForm({
     if (field.key === 'appearance.gradientTo') {
       return Boolean(getPath(draft, 'appearance.gradient'));
     }
-    if (field.key === 'appearance.backgroundImageOpacity') {
+    if (
+      field.key === 'appearance.backgroundImageEnabled' ||
+      field.key === 'appearance.backgroundImageOpacity' ||
+      field.key === 'appearance.backgroundImageDim' ||
+      field.key === 'appearance.backgroundImageX' ||
+      field.key === 'appearance.backgroundImageY'
+    ) {
       return Boolean(getPath(draft, 'appearance.backgroundImage'));
     }
     if (field.key === 'appearance.tint') {
       return getPath(draft, 'appearance.tinted') !== false;
     }
-    if (field.key === 'appearance.borderColor') {
-      return Number(getPath(draft, 'appearance.borderWidth') ?? 1) > 0;
+    if (field.key === 'appearance.borderFlicker') {
+      return getPath(draft, 'appearance.borderStyle') === 'neon';
     }
     return true;
   };
@@ -337,9 +370,15 @@ export function SettingsForm({
             {group === 'appearance' ? (
               <div className="design-setting-sections">
                 {APPEARANCE_SECTIONS.map((section, index) => {
-                  const sectionFields = visibleFields.filter((field) =>
-                    section.keys.includes(field.key.split('.').at(-1) ?? ''),
-                  );
+                  const sectionFields = visibleFields
+                    .filter((field) =>
+                      section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                    )
+                    .sort(
+                      (a, b) =>
+                        section.keys.indexOf(a.key.split('.').at(-1) ?? '') -
+                        section.keys.indexOf(b.key.split('.').at(-1) ?? ''),
+                    );
                   if (sectionFields.length === 0) return null;
                   return (
                     <details

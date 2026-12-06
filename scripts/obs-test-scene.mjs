@@ -158,7 +158,7 @@ async function run() {
     ['Test Price', withQuery(priceUrl, { v: version }), 640, 220, 0, 570, 1],
     ['Test Goal', withQuery(goalUrl, { v: version }), 960, 260, 0, 810, 1],
     ['Test Prize Bar', withQuery(prizeBarUrl, { v: version }), 960, 220, 960, 0, 1],
-    ['Test Prize Roulette', withQuery(prizeRouletteUrl, { always: '1', v: version }), 800, 800, 960, 240, 0.5],
+    ['Test Prize Roulette', withQuery(prizeRouletteUrl, { v: version }), 800, 800, 960, 240, 0.5],
     ['Test Queue', withQuery(queueUrl, { v: version }), 600, 266, 1400, 240, 0.5],
     ['Test Auction Wheel', withQuery(auctionWheelUrl, { always: '1', v: version }), 800, 800, 1400, 560, 0.5],
   ];

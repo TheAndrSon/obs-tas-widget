@@ -4,15 +4,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Palette } from 'lucide-react';
 
 // ------------------------------------------------------------------ toasts
 
@@ -135,17 +137,34 @@ export function PageHead({
   actions?: ReactNode;
   back?: ReactNode;
 }) {
+  const headRef = useRef<HTMLElement | null>(null);
+  const [headHidden, setHeadHidden] = useState(false);
+
+  useEffect(() => {
+    const node = headRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeadHidden(!entry.isIntersecting),
+      { threshold: 0 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <header className="page-head">
-      <div className="page-head-main">
-        {back}
-        <div>
-          <h1 className="page-title">{title}</h1>
-          {subtitle ? <p className="page-sub">{subtitle}</p> : null}
+    <>
+      <header className="page-head" ref={headRef}>
+        <div className="page-head-main">
+          {back}
+          <div>
+            <h1 className="page-title">{title}</h1>
+            {subtitle ? <p className="page-sub">{subtitle}</p> : null}
+          </div>
         </div>
-      </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
-    </header>
+        {actions ? <div className="page-actions">{actions}</div> : null}
+      </header>
+      {back && headHidden ? <div className="floating-back">{back}</div> : null}
+    </>
   );
 }
 
@@ -353,14 +372,21 @@ export function ColorField({
     <div className="field">
       <span className="field-label">{label}</span>
       <div className="color-row">
-        <input
+        <label
           className="color-swatch"
-          type="color"
-          value={value}
-          aria-label={label}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-        />
+          title={label}
+          style={{ '--swatch-color': value } as CSSProperties}
+        >
+          <Palette size={26} strokeWidth={1.6} aria-hidden />
+          <span className="color-swatch-dot" style={{ background: value }} />
+          <input
+            type="color"
+            value={value}
+            aria-label={label}
+            disabled={disabled}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        </label>
         <input
           className="input mono"
           value={value}

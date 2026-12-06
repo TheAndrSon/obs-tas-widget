@@ -1,4 +1,6 @@
+import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+import { shouldApplyLiveState } from '../shared/design';
 
 type SpinTask = { id: string; label: string; weight: number; imageUrl?: string };
 
@@ -434,6 +436,7 @@ function connect(): void {
   socket.onmessage = (event) => {
     try {
       const message = JSON.parse(event.data as string) as { type: string; payload: unknown };
+      if (!shouldApplyLiveState(message.type)) return;
       if (message.type === 'hello') {
         render((message.payload as { state: State }).state);
       } else if (message.type === 'state') {
@@ -530,6 +533,6 @@ window.addEventListener('message', (event) => {
       offset: Number(wheelConfig.lightOffset ?? base.lights.offset),
     },
     panelBackground: data.config.appearance?.background !== false,
-    appearance: data.config.appearance ?? base.appearance,
+    appearance: { ...base.appearance, ...(data.config.appearance ?? {}) },
   });
 });

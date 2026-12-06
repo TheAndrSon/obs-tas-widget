@@ -171,7 +171,7 @@ async function rebuild() {
   ]);
   await createSceneSources('OBS Prize', [
     ['Prize Bar', prizeBarUrl, 960, 220, 480, 820],
-    ['Prize Roulette', withQuery(prizeRouletteUrl, { always: '1', v: version }), 800, 800, 560, 80],
+    ['Prize Roulette', withQuery(prizeRouletteUrl, { v: version }), 800, 800, 560, 80],
     ['Prize Queue', queueUrl, 600, 266, 80, 100],
   ]);
   await createSceneSources('OBS Auction', [

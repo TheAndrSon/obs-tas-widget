@@ -1,4 +1,6 @@
+import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
+import { designPreview, shouldApplyLiveState } from '../shared/design';
 
 type TimeFormat = 'hhmmss' | 'ddhhmmss';
 type ViewMode = 'full' | 'price' | 'goal';
@@ -22,6 +24,10 @@ type WidgetState = {
   showPrice: boolean;
   priceX: number;
   priceY: number;
+  priceBackground: boolean;
+  priceOpacity: number;
+  priceTint: string;
+  captionSize: number;
   panelBackground: boolean;
   donationOverlay: boolean;
   donationHold: number;
@@ -56,8 +62,10 @@ const viewMode: ViewMode =
 const isPreview = location.pathname.startsWith('/preview/');
 const sceneBackdrop = isPreview || search.get('scene') === '1';
 const demoMode = isPreview || search.get('demo') === '1';
+const designMode = designPreview;
 
 const panel = document.querySelector<HTMLElement>('.panel')!;
+const stage = document.querySelector<HTMLElement>('.stage')!;
 const priceEl = document.getElementById('price')!;
 const timerEl = document.getElementById('timer')!;
 const timerBar = document.getElementById('timerBar')!;
@@ -84,6 +92,7 @@ let state: WidgetState | null = null;
 let baseRemaining = 0;
 let baseTimestamp = performance.now();
 let running = false;
+let priceDragging = false;
 
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 const eventQueue: DonationPayload[] = [];
@@ -104,8 +113,12 @@ const PREVIEW_STATE: WidgetState = {
   timeFormat: 'hhmmss',
   showTimerBar: true,
   showPrice: false,
-  priceX: 4,
-  priceY: 6,
+  priceX: 50,
+  priceY: 50,
+  priceBackground: true,
+  priceOpacity: 0.35,
+  priceTint: '#17121F',
+  captionSize: 15,
   panelBackground: true,
   donationOverlay: true,
   donationHold: 2.7,
@@ -164,8 +177,13 @@ function applyState(next: WidgetState): void {
   applyAppearance(next.appearance);
 
   const root = document.documentElement.style;
-  root.setProperty('--price-x', String(next.priceX ?? 4));
-  root.setProperty('--price-y', String(next.priceY ?? 6));
+  if (!priceDragging) {
+    root.setProperty('--price-x', String(next.priceX ?? 50));
+    root.setProperty('--price-y', String(next.priceY ?? 50));
+  }
+  root.setProperty('--price-alpha', String(next.priceOpacity ?? 0.35));
+  root.setProperty('--price-tint', next.priceTint ?? '#17121F');
+  root.setProperty('--caption-size', `${next.captionSize ?? 15}px`);
   root.setProperty('--event-speed', `${next.donationSpeed ?? 320}ms`);
 
   priceValue.textContent = formatAmount(next.price);
@@ -181,10 +199,12 @@ function applyState(next: WidgetState): void {
   timerBar.hidden = !next.showTimerBar;
 
   panel.classList.toggle('no-bg', !next.panelBackground);
-  priceEl.classList.toggle('no-bg', !next.panelBackground);
+  panel.classList.toggle('no-image', !next.appearance.backgroundImage?.trim());
+  priceEl.classList.toggle('no-bg', !next.priceBackground);
 
   endedEl.textContent = next.endedMessage;
-  captionEl.textContent = next.caption || 'до конца эфира';
+  captionEl.textContent = next.caption;
+  captionEl.hidden = !next.caption.trim();
   endedEl.hidden = next.remaining > 0;
   panel.classList.toggle('ended', next.remaining <= 0);
 }
@@ -234,6 +254,52 @@ function fit(): void {
 }
 window.addEventListener('resize', fit);
 fit();
+
+// Перетаскивание цены прямо на превью в панели.
+if (designMode) {
+  document.body.classList.add('price-draggable');
+  let dragging = false;
+
+  const movePrice = (clientX: number, clientY: number) => {
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100));
+    document.documentElement.style.setProperty('--price-x', x.toFixed(2));
+    document.documentElement.style.setProperty('--price-y', y.toFixed(2));
+    window.parent.postMessage({ type: 'preview-price-position', x, y }, '*');
+  };
+
+  priceEl.addEventListener('pointerdown', (event) => {
+    dragging = true;
+    priceDragging = true;
+    try {
+      priceEl.setPointerCapture(event.pointerId);
+    } catch {
+      // синтетическое событие без реального указателя
+    }
+    event.preventDefault();
+    movePrice(event.clientX, event.clientY);
+  });
+  priceEl.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    movePrice(event.clientX, event.clientY);
+  });
+  const stop = (event: PointerEvent) => {
+    if (!dragging) return;
+    dragging = false;
+    try {
+      if (priceEl.hasPointerCapture(event.pointerId)) priceEl.releasePointerCapture(event.pointerId);
+    } catch {
+      // синтетическое событие без реального указателя
+    }
+    window.setTimeout(() => {
+      priceDragging = false;
+    }, 400);
+  };
+  priceEl.addEventListener('pointerup', stop);
+  priceEl.addEventListener('pointercancel', stop);
+}
 
 function nextEvent(): void {
   const item = eventQueue.shift();
@@ -306,9 +372,13 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
   const accent = getPath(config, 'appearance.accent');
   const text = getPath(config, 'appearance.text');
   const background = getPath(config, 'appearance.background');
-  const showPrice = getPath(config, 'timer.showPrice');
+  const showPrice = getPath(config, 'appearance.showPrice') ?? getPath(config, 'timer.showPrice');
   const priceX = getPath(config, 'appearance.priceX');
   const priceY = getPath(config, 'appearance.priceY');
+  const priceBackground = getPath(config, 'appearance.priceBackground');
+  const priceOpacity = getPath(config, 'appearance.priceOpacity');
+  const priceTint = getPath(config, 'appearance.priceTint');
+  const captionSize = getPath(config, 'appearance.captionSize');
   const duration = getPath(config, 'appearance.donationHold');
   const speed = getPath(config, 'appearance.donationSpeed');
   const donationOverlay = getPath(config, 'appearance.donationOverlay');
@@ -323,6 +393,11 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
     showPrice: typeof showPrice === 'boolean' ? showPrice : state.showPrice,
     priceX: typeof priceX === 'number' ? priceX : state.priceX,
     priceY: typeof priceY === 'number' ? priceY : state.priceY,
+    priceBackground:
+      typeof priceBackground === 'boolean' ? priceBackground : state.priceBackground,
+    priceOpacity: typeof priceOpacity === 'number' ? priceOpacity : state.priceOpacity,
+    priceTint: typeof priceTint === 'string' ? priceTint : state.priceTint,
+    captionSize: typeof captionSize === 'number' ? captionSize : state.captionSize,
     donationHold: typeof duration === 'number' ? duration : state.donationHold,
     donationSpeed: typeof speed === 'number' ? speed : state.donationSpeed,
     donationOverlay:
@@ -381,6 +456,7 @@ function connect(): void {
     } catch {
       return;
     }
+    if (!shouldApplyLiveState(message.type)) return;
     if (message.type === 'hello') {
       const payload = message.payload as {
         config: { appearance?: WidgetAppearance };

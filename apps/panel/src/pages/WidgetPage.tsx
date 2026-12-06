@@ -101,6 +101,10 @@ export default function WidgetPage() {
   const [allWidgets, setAllWidgets] = useState<Array<{ id: string; name: string; type: string }>>([]);
   const [donationIndex, setDonationIndex] = useState(0);
   const previewRef = useRef<HTMLIFrameElement | null>(null);
+  const [previewPatch, setPreviewPatch] = useState<{
+    values: Record<string, unknown>;
+    nonce: number;
+  } | null>(null);
   const [testName, setTestName] = useState('Тестер');
   const [testAmount, setTestAmount] = useState('100');
   const [testMessage, setTestMessage] = useState('');
@@ -141,6 +145,24 @@ export default function WidgetPage() {
     };
     return () => socket.close();
   }, [detail?.publicToken]);
+
+  useEffect(() => {
+    if (detail?.type !== 'donate-timer') return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; x?: number; y?: number };
+      if (data?.type !== 'preview-price-position') return;
+      if (typeof data.x !== 'number' || typeof data.y !== 'number') return;
+      setPreviewPatch((current) => ({
+        values: {
+          'appearance.priceX': Math.round(data.x!),
+          'appearance.priceY': Math.round(data.y!),
+        },
+        nonce: (current?.nonce ?? 0) + 1,
+      }));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [detail?.type]);
 
   const run = async (action: string, payload: Record<string, unknown> = {}) => {
     setBusy(action);
@@ -665,7 +687,7 @@ export default function WidgetPage() {
                   <iframe
                     key={previewKey}
                     ref={previewRef}
-                    src={`${detail.url}?scene=1${detail.type === 'auction-wheel' ? '&always=1' : ''}${timer || roulette ? '&demo=1' : ''}&v=${previewKey}`}
+                    src={`${detail.url}?scene=1${detail.type === 'auction-wheel' ? '&always=1' : ''}${timer || roulette ? '&demo=1' : ''}&design=1&v=${previewKey}`}
                     title="Превью виджета"
                   />
                 </div>
@@ -681,6 +703,7 @@ export default function WidgetPage() {
               groups={DESIGN_GROUPS}
               widgets={allWidgets}
               onDraftChange={sendPreviewConfig}
+              previewPatch={previewPatch ?? undefined}
               onSave={saveSettings}
             />
           </div>

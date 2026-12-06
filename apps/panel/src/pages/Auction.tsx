@@ -1188,7 +1188,6 @@ export default function AuctionPage() {
                   <button
                     type="button"
                     className={autoSpin ? 'on' : ''}
-                    disabled={wheelLocked}
                     onClick={() => void updateWheelConfig({ autoSpin: !autoSpin })}
                   >
                     Авто
@@ -1199,7 +1198,6 @@ export default function AuctionPage() {
                   <input
                     inputMode="numeric"
                     value={spinSeconds}
-                    disabled={wheelLocked}
                     onFocus={(event) => {
                       setSpinSecondsEditing(true);
                       event.currentTarget.select();

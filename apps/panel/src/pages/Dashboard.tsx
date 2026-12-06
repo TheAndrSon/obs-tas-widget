@@ -13,6 +13,7 @@ import {
 } from '@obs-widgets/core';
 import { api, type WidgetSummary } from '../api';
 import { Button, Card, EmptyState, PageHead, PageLoader, StatusChip, useToast } from '../components/ui';
+import { WIDGET_GROUPS, widgetCountLabel, widgetGroup } from '../widget-groups';
 
 const TYPE_LABEL: Record<string, string> = {
   'donate-timer': 'Таймер',
@@ -87,22 +88,53 @@ export default function Dashboard() {
       ) : null}
 
       {widgets && widgets.length > 0 ? (
-        <div className="grid-cards">
-          {widgets.map((widget) => (
-            <WidgetCard
-              key={widget.id}
-              widget={widget}
-              onOpen={() => navigate(`/widgets/${widget.id}`)}
-              onLink={async () => {
-                try {
-                  await navigator.clipboard.writeText(widget.url);
-                  toast('Ссылка для OBS скопирована');
-                } catch {
-                  toast('Не удалось скопировать ссылку', 'error');
-                }
-              }}
-            />
-          ))}
+        <div className="dashboard-groups">
+          {[
+            ...WIDGET_GROUPS.map((group) => ({
+              group,
+              items: widgets
+                .filter((widget) => widgetGroup(widget.type).id === group.id)
+                .sort((a, b) => group.types.indexOf(a.type) - group.types.indexOf(b.type)),
+            })),
+            {
+              group: {
+                id: 'other',
+                title: 'Другие виджеты',
+                description: 'Самостоятельные виджеты без общей логики.',
+                types: [],
+              },
+              items: widgets.filter((widget) => widgetGroup(widget.type).id === 'other'),
+            },
+          ]
+            .filter((entry) => entry.items.length > 0)
+            .map(({ group, items }) => (
+              <section className="widget-group" key={group.id}>
+                <div className="widget-group-head">
+                  <div>
+                    <h2>{group.title}</h2>
+                    <p>{group.description}</p>
+                  </div>
+                  <span className="catalog-group-count">{widgetCountLabel(items.length)}</span>
+                </div>
+                <div className="widget-group-grid">
+                  {items.map((widget) => (
+                    <WidgetCard
+                      key={widget.id}
+                      widget={widget}
+                      onOpen={() => navigate(`/widgets/${widget.id}`)}
+                      onLink={async () => {
+                        try {
+                          await navigator.clipboard.writeText(widget.url);
+                          toast('Ссылка для OBS скопирована');
+                        } catch {
+                          toast('Не удалось скопировать ссылку', 'error');
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
       ) : null}
     </>

@@ -110,10 +110,21 @@ export type WidgetAppearance = {
   gradient?: boolean;
   gradientTo?: string;
   backgroundImage?: string;
+  backgroundImageEnabled?: boolean;
   backgroundImageOpacity?: number;
+  backgroundImageDim?: number;
+  backgroundImageX?: number;
+  backgroundImageY?: number;
   radius?: number;
   borderWidth?: number;
   borderColor?: string;
+  borderStyle?: 'solid' | 'neon';
+  borderFlicker?: boolean;
+  shadow?: boolean;
+  shadowStrength?: number;
+  contentTransparency?: number;
+  barOutlineWidth?: number;
+  barOutlineColor?: string;
 };
 
 export type TimerPublicState = {
@@ -135,6 +146,10 @@ export type TimerPublicState = {
   showPrice: boolean;
   priceX: number;
   priceY: number;
+  priceBackground: boolean;
+  priceOpacity: number;
+  priceTint: string;
+  captionSize: number;
   panelBackground: boolean;
   donationOverlay: boolean;
   donationHold: number;
