@@ -1,6 +1,7 @@
 import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 import { shouldApplyLiveState } from '../shared/design';
+import { applyTextPositions, enableTextMove } from '../shared/text-move';
 
 type Appearance = PanelAppearance;
 
@@ -41,6 +42,14 @@ let lastState: State | null = null;
 function render(state: State): void {
   lastState = state;
   applyAppearance(state.appearance);
+  applyTextPositions(
+    card,
+    [
+      { key: 'label', element: label },
+      { key: 'value', element: value },
+    ],
+    state.appearance,
+  );
   label.textContent = state.label || 'Цель';
   value.textContent = `${formatAmount(state.raised)} / ${formatAmount(state.goalMax)} ${symbol(state.currency)}`;
   fill.style.width = `${Math.min(100, Math.max(0, state.goalPct))}%`;
@@ -99,14 +108,43 @@ if (isPreview) {
   connect();
 }
 
+let stopTextMove: (() => void) | null = null;
+function setTextMoveMode(enabled: boolean): void {
+  if (enabled) {
+    stopTextMove?.();
+    stopTextMove = enableTextMove(card, [
+      { key: 'label', element: label },
+      { key: 'value', element: value },
+    ]);
+  } else {
+    stopTextMove?.();
+    stopTextMove = null;
+  }
+}
+
 window.addEventListener('message', (event) => {
   const data = event.data as {
     type?: string;
+    enabled?: boolean;
     config?: {
       goal?: { max?: number; label?: string };
       appearance?: Appearance & { background?: boolean };
     };
   };
+  if (data?.type === 'text-move') {
+    setTextMoveMode(Boolean(data.enabled));
+    return;
+  }
+  if (data?.type === 'preview-progress') {
+    const ratio = Math.min(1, Math.max(0, Number((data as { ratio?: number }).ratio ?? 0)));
+    const base = lastState ?? PREVIEW_STATE;
+    render({
+      ...base,
+      raised: Math.round(base.goalMax * ratio * 100) / 100,
+      goalPct: ratio * 100,
+    });
+    return;
+  }
   if (data?.type !== 'preview-config' || !data.config) return;
   const base = lastState ?? PREVIEW_STATE;
   const max = Number(data.config.goal?.max ?? base.goalMax) || base.goalMax;

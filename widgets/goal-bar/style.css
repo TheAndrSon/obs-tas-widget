@@ -92,6 +92,7 @@ body.preview-scene {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--text) 65%, var(--glass-tint));
+  text-shadow: var(--text-shadow, none);
 }
 
 .value {
@@ -99,16 +100,19 @@ body.preview-scene {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--text) 88%, var(--glass-tint));
+  text-shadow: var(--text-shadow, none);
 }
 
 .bar {
   position: relative;
   height: 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 12%, var(--glass-tint));
+  background: var(--bar-track-bg, color-mix(in srgb, var(--text) 12%, var(--glass-tint)));
   box-shadow:
+    0 0 var(--bar-outline-glow, 0px) var(--bar-outline-color, transparent),
     0 0 0 var(--bar-outline-width, 0px) var(--bar-outline-color, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  animation: var(--bar-outline-animation, none);
   overflow: hidden;
 }
 
@@ -117,8 +121,11 @@ body.preview-scene {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, white), var(--accent));
-  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--bar-fill-bg, linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, white), var(--accent)));
+  background-size: var(--bar-fill-size, auto);
+  background-position: var(--bar-fill-position, center);
+  box-shadow: 0 0 var(--bar-glow, 26px) var(--bar-glow-color, var(--accent));
+  animation: var(--bar-animation, none);
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

@@ -1,4 +1,4 @@
-import type { PrizeBarState, QueueState, RouletteState, SpinTask } from '@obs-widgets/core';
+import type { Donation, PrizeBarState, QueueState, RouletteState, SpinTask } from '@obs-widgets/core';
 import { randomInt } from 'node:crypto';
 import { LinkedRuntime, readAppearance } from './linked.js';
 import type { ActionResult, SpinReceiver } from './types.js';
@@ -59,6 +59,16 @@ export class PrizeBarRuntime extends LinkedRuntime {
   private suppressSpins = false;
 
   start(): void {
+    if (typeof this.widget.state.raised !== 'number') {
+      const source = this.sourceState();
+      const legacy = Number(source?.goalRaised ?? 0) || 0;
+      this.widget.state = {
+        ...this.widget.state,
+        raised: Math.round(legacy * 100) / 100,
+        currency: typeof source?.currency === 'string' ? source.currency : 'RUB',
+      };
+      this.store.updateWidget(this.widget.id, { state: this.widget.state });
+    }
     this.lastRaised = this.currentRaised();
     this.lastPassed = Math.floor(this.lastRaised / this.safeInterval);
     super.start();
@@ -83,40 +93,44 @@ export class PrizeBarRuntime extends LinkedRuntime {
   }
 
   private currentRaised(): number {
-    const source = this.sourceState();
-    const live = source ? Number(source.goalRaised ?? 0) || 0 : 0;
-    if (!this.bool('donations.enabled', true)) {
-      const frozen = this.widget.state.frozenRaised;
-      if (live === 0) return 0;
-      if (typeof frozen === 'number' && Number.isFinite(frozen)) return frozen;
-      return live;
-    }
-    if (source) return live;
-    const sourceId = this.string('source.widgetId', '');
-    const stored = sourceId ? this.store.getWidget(sourceId) : undefined;
-    return Number(stored?.state?.goalRaised ?? 0) || 0;
+    const value = Number(this.widget.state.raised ?? 0);
+    return Number.isFinite(value) ? Math.max(0, Math.round(value * 100) / 100) : 0;
+  }
+
+  creditDonation(donation: Donation, currency: string): boolean {
+    if (!this.bool('donations.enabled', true)) return false;
+    const raised = Math.round((this.currentRaised() + donation.amountBase) * 100) / 100;
+    this.widget.state = {
+      ...this.widget.state,
+      raised,
+      currency: (this.widget.state.currency as string | undefined) ?? currency,
+    };
+    this.store.updateWidget(this.widget.id, { state: this.widget.state });
+    this.broadcast(true);
+    return true;
   }
 
   async updateConfig(patch: Record<string, unknown>) {
-    const wasEnabled = this.bool('donations.enabled', true);
     this.suppressSpins = true;
     const result = await super.updateConfig(patch);
-    const nowEnabled = this.bool('donations.enabled', true);
-    if (wasEnabled && !nowEnabled) {
-      const raised = this.currentRaised();
-      this.widget.state = { ...this.widget.state, frozenRaised: raised };
-      this.store.updateWidget(this.widget.id, { state: this.widget.state });
-    } else if (!wasEnabled && nowEnabled) {
-      const state = { ...this.widget.state };
-      delete state.frozenRaised;
-      this.widget.state = state;
-      this.store.updateWidget(this.widget.id, { state });
-    }
     this.lastRaised = this.currentRaised();
     this.lastPassed = Math.floor(this.lastRaised / this.safeInterval);
     this.suppressSpins = false;
     this.broadcast(true);
     return result;
+  }
+
+  async applyAction(action: string): Promise<ActionResult> {
+    if (action === 'reset-goal') {
+      this.lastRaised = 0;
+      this.lastPassed = 0;
+      this.widget.state = { ...this.widget.state, raised: 0 };
+      this.store.updateWidget(this.widget.id, { state: this.widget.state });
+      this.broadcast(true);
+      await this.store.persist();
+      return { ok: true, state: this.publicState() };
+    }
+    return super.applyAction(action);
   }
 
   publicState(): PrizeBarState {
@@ -159,6 +173,10 @@ export class PrizeBarRuntime extends LinkedRuntime {
       markBorderColor: this.string('appearance.markBorderColor', '#A78BFA'),
       markOpacity: Math.min(1, Math.max(0.05, this.number('appearance.markOpacity', 0.32))),
       markDoneFill: this.bool('appearance.markDoneFill', true),
+      markBackground: this.bool('appearance.markBackground', true),
+      markBorder: this.bool('appearance.markBorder', true),
+      symbolOutlineWidth: Math.max(0, this.number('appearance.symbolOutlineWidth', 0)),
+      symbolOutlineColor: this.string('appearance.symbolOutlineColor', '#FFFFFF'),
       dimMode: (this.string('appearance.dimMode', 'unpassed') as 'unpassed' | 'passed' | 'none'),
       rewardEffect: this.bool('appearance.rewardEffect', true),
       rewardDuration: Math.max(0.3, this.number('appearance.rewardDuration', 1)),
@@ -167,9 +185,7 @@ export class PrizeBarRuntime extends LinkedRuntime {
       flashBar: this.bool('appearance.flashBar', true),
       pulseMarks: this.bool('appearance.pulseMarks', true),
       active,
-      currency: typeof this.sourceState()?.currency === 'string'
-        ? String(this.sourceState()!.currency)
-        : 'RUB',
+      currency: typeof this.widget.state.currency === 'string' ? this.widget.state.currency : 'RUB',
       panelBackground: this.bool('appearance.background', true),
       appearance: readAppearance(this.widget.config),
     };
