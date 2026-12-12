@@ -78,7 +78,6 @@ body.preview-scene {
 
 .wheel-wrap {
   position: relative;
-  z-index: 1;
   width: 660px;
   height: 660px;
   display: grid;
@@ -149,7 +148,7 @@ body.preview-scene {
 .lights {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   pointer-events: none;
 }
 

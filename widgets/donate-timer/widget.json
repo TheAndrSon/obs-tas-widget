@@ -254,6 +254,26 @@
       "help": "Выключить — останутся только текст и шкалы на прозрачном фоне."
     },
     {
+      "key": "appearance.priceX",
+      "type": "number",
+      "label": "Цена: позиция X, %",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "help": "Можно перетащить цену мышкой на превью."
+    },
+    {
+      "key": "appearance.priceY",
+      "type": "number",
+      "label": "Цена: позиция Y, %",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "help": "Можно перетащить цену мышкой на превью."
+    },
+    {
       "key": "appearance.priceBackground",
       "type": "toggle",
       "label": "Фон цены за минуту",
@@ -276,41 +296,14 @@
       "default": "#17121F"
     },
     {
-      "key": "appearance.priceBorderWidth",
+      "key": "appearance.captionSize",
       "type": "range",
-      "label": "Обводка цены",
-      "default": 1,
-      "min": 0,
-      "max": 6,
-      "step": 0.5
-    },
-    {
-      "key": "appearance.priceBorderColor",
-      "type": "color",
-      "label": "Цвет обводки цены",
-      "default": "#FFFFFF"
-    },
-    {
-      "key": "appearance.priceBorderEffect",
-      "type": "select",
-      "label": "Эффект обводки цены",
-      "default": "solid",
-      "options": [
-        { "value": "solid", "label": "Обычная" },
-        { "value": "neon", "label": "Неоновое свечение" },
-        { "value": "flicker", "label": "Плавное мерцание" },
-        { "value": "pulse", "label": "Пульсация" },
-        { "value": "halo", "label": "Гало" }
-      ]
-    },
-    {
-      "key": "appearance.priceBorderInterval",
-      "type": "range",
-      "label": "Интервал мерцания цены, минут",
-      "default": 6,
-      "min": 3,
-      "max": 15,
-      "step": 1
+      "label": "Размер текста над таймером, px",
+      "default": 15,
+      "min": 8,
+      "max": 36,
+      "step": 1,
+      "help": "Если текст пустой, заголовок не показывается."
     },
     {
       "key": "appearance.donationOverlay",

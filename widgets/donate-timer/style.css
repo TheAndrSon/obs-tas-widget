@@ -69,7 +69,6 @@ body.preview-scene {
 
 .price {
   position: absolute !important;
-  z-index: 2;
   width: max-content;
   max-width: 90%;
   left: calc(var(--price-x, 50) * 1%);
@@ -83,64 +82,15 @@ body.preview-scene {
   gap: 8px;
   white-space: nowrap;
   background: color-mix(in srgb, var(--price-tint, var(--glass-tint)) calc(var(--price-alpha, 0.35) * 100%), transparent);
-  outline: var(--price-outline-width, 1px) solid var(--price-outline-color, rgba(255, 255, 255, 0.28));
-  outline-offset: 0;
   opacity: 0;
   animation: fadeIn 0.5s 0.1s ease-out forwards;
   touch-action: none;
 }
 
-.price[data-effect='neon'] {
-  box-shadow:
-    0 0 5px var(--price-outline-color),
-    0 0 16px color-mix(in srgb, var(--price-outline-color) 80%, transparent),
-    0 0 36px color-mix(in srgb, var(--price-outline-color) 55%, transparent);
-}
-
-.price[data-effect='pulse'] {
-  animation: pricePulse 2.8s ease-in-out infinite;
-}
-
-.price[data-effect='halo'] {
-  box-shadow:
-    0 0 8px color-mix(in srgb, var(--price-outline-color) 75%, transparent),
-    0 0 28px color-mix(in srgb, var(--price-outline-color) 45%, transparent);
-  animation: priceHalo 4.8s ease-in-out infinite;
-}
-
-.price[data-effect='flicker'] {
-  box-shadow:
-    0 0 5px var(--price-outline-color),
-    0 0 18px color-mix(in srgb, var(--price-outline-color) 70%, transparent),
-    0 0 38px color-mix(in srgb, var(--price-outline-color) 45%, transparent);
-}
-
-.price.price-flicker {
-  animation: priceFlicker 1.8s ease-in-out both;
-}
-
-@keyframes pricePulse {
-  0%, 100% { outline-offset: 0; filter: brightness(1); }
-  50% { outline-offset: 3px; filter: brightness(1.18); }
-}
-
-@keyframes priceHalo {
-  0%, 100% { outline-offset: 0; opacity: 0.9; }
-  50% { outline-offset: 4px; opacity: 1; }
-}
-
-@keyframes priceFlicker {
-  0%, 100% { opacity: 1; }
-  14% { opacity: 0.45; }
-  22% { opacity: 1; }
-  36% { opacity: 0.6; }
-  48% { opacity: 1; }
-  62% { opacity: 0.72; }
-  74% { opacity: 1; }
-}
-
 body .price.no-bg {
   background: transparent !important;
+  outline-color: transparent !important;
+  box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -155,12 +105,12 @@ body.price-draggable .price:active {
 }
 
 .price-value {
-  font-size: var(--price-size, 44px);
+  font-size: 44px;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  color: var(--price-color, var(--accent));
-  text-shadow: var(--text-shadow, 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent));
+  color: var(--accent);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .price-cur {
@@ -214,19 +164,13 @@ body.price-draggable .price:active {
 }
 
 .caption {
-  position: absolute;
-  top: 16px;
-  left: 72px;
-  right: 72px;
   font-size: var(--caption-size, 15px);
   font-weight: 600;
   letter-spacing: 0.44em;
   text-indent: 0.44em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--caption-color, var(--text)) 65%, var(--glass-tint));
-  text-shadow: var(--text-shadow, none);
-  margin: 0;
-  line-height: 1;
+  color: color-mix(in srgb, var(--text) 65%, var(--glass-tint));
+  margin-bottom: 14px;
 }
 
 .caption[hidden] {
@@ -234,31 +178,21 @@ body.price-draggable .price:active {
 }
 
 .timer {
-  font-size: var(--timer-size, 176px);
+  font-size: 176px;
   line-height: 1.02;
   font-weight: 700;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
-  color: var(--timer-color, var(--text));
+  color: var(--text);
   text-shadow:
-    var(--text-shadow, 0 12px 40px rgba(0, 0, 0, 0.45)),
+    0 12px 40px rgba(0, 0, 0, 0.45),
     0 0 70px color-mix(in srgb, var(--accent) 22%, transparent);
   transition: color 0.3s ease, opacity var(--event-speed, 320ms) ease;
 }
 
-.timer .colon {
-  color: var(--colon-color, currentColor);
-  font-size: var(--colon-size, 176px);
-  line-height: 1;
-}
-
 .timer.long {
-  font-size: calc(var(--timer-size, 176px) * 0.78);
-}
-
-.timer.long .colon {
-  font-size: calc(var(--colon-size, 176px) * 0.78);
+  font-size: 138px;
 }
 
 .timer.dd {
@@ -361,13 +295,11 @@ body.price-draggable .price:active {
   width: 100%;
   height: 10px;
   border-radius: 999px;
-  background: var(--bar-track-bg, color-mix(in srgb, var(--text) 12%, var(--glass-tint)));
+  background: color-mix(in srgb, var(--text) 12%, var(--glass-tint));
   box-shadow:
-    0 0 var(--bar-outline-glow, 0px) var(--bar-outline-color, transparent),
     0 0 0 var(--bar-outline-width, 0px) var(--bar-outline-color, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
     inset 0 2px 6px rgba(0, 0, 0, 0.35);
-  animation: var(--bar-outline-animation, none);
   overflow: hidden;
 }
 
@@ -376,11 +308,12 @@ body.price-draggable .price:active {
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: var(--bar-fill-bg, linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, white), var(--accent)));
-  background-size: var(--bar-fill-size, auto);
-  background-position: var(--bar-fill-position, center);
-  box-shadow: 0 0 var(--bar-glow, 26px) var(--bar-glow-color, var(--accent));
-  animation: var(--bar-animation, none);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 70%, white),
+    var(--accent)
+  );
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
 }
 

@@ -14,26 +14,16 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function assetIsVideo(asset: MediaAsset): boolean {
-  return asset.kind === 'video' || asset.mimeType.startsWith('video/');
-}
-
-function valueIsVideo(value: string): boolean {
-  return /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(value);
-}
-
 export function MediaPicker({
   value,
   onChange,
   label = 'Фоновое изображение',
   compact = false,
-  kind = 'image',
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   compact?: boolean;
-  kind?: 'image' | 'video' | 'any';
 }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -61,26 +51,12 @@ export function MediaPicker({
 
   const upload = async (file?: File) => {
     if (!file) return;
-    if (kind === 'image' && !file.type.startsWith('image/')) {
+    if (!file.type.startsWith('image/')) {
       toast('Выберите файл изображения', 'error');
       return;
     }
-    if (kind === 'video' && !file.type.startsWith('video/')) {
-      toast('Выберите видеофайл', 'error');
-      return;
-    }
-    if (kind === 'any' && !file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      toast('Выберите изображение или видео', 'error');
-      return;
-    }
-    const limit = file.type.startsWith('video/') ? 25 * 1024 * 1024 : 8 * 1024 * 1024;
-    if (file.size > limit) {
-      toast(
-        file.type.startsWith('video/')
-          ? 'Максимальный размер видео — 25 МБ'
-          : 'Максимальный размер изображения — 8 МБ',
-        'error',
-      );
+    if (file.size > 8 * 1024 * 1024) {
+      toast('Максимальный размер изображения — 8 МБ', 'error');
       return;
     }
     setUploading(true);
@@ -89,7 +65,7 @@ export function MediaPicker({
       const asset = await api.uploadMedia(file.name, file.type, data);
       setAssets((current) => [asset, ...current]);
       onChange(asset.url);
-      toast(asset.kind === 'video' ? 'Видео добавлено в галерею' : 'Изображение добавлено в галерею');
+      toast('Изображение добавлено в галерею');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     } finally {
@@ -100,12 +76,12 @@ export function MediaPicker({
 
   const removeAsset = async (asset: MediaAsset) => {
     if (value === asset.url) {
-      toast('Сначала уберите файл из этого поля', 'error');
+      toast('Сначала уберите изображение из этого поля', 'error');
       return;
     }
     if (
       !(await confirm({
-        title: 'Удалить файл',
+        title: 'Удалить изображение',
         message: `Удалить «${asset.name}» из галереи?`,
         confirmLabel: 'Удалить',
         danger: true,
@@ -116,7 +92,7 @@ export function MediaPicker({
     try {
       await api.deleteMedia(asset.id);
       setAssets((current) => current.filter((item) => item.id !== asset.id));
-      toast('Файл удалён');
+      toast('Изображение удалено');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     }
@@ -126,15 +102,11 @@ export function MediaPicker({
     <div className={`media-picker ${compact ? 'compact' : ''}`.trim()}>
       <div className="media-picker-current">
         {value ? (
-          valueIsVideo(value) ? (
-            <video src={value} muted loop playsInline autoPlay />
-          ) : (
-            <img src={value} alt="" />
-          )
+          <img src={value} alt="" />
         ) : (
           <span className="media-picker-empty">
             <ImagePlus size={18} />
-            Нет файла
+            Нет изображения
           </span>
         )}
         <div className="media-picker-current-actions">
@@ -153,7 +125,7 @@ export function MediaPicker({
         <div className="media-library-toolbar">
           <div>
             <strong>Медиатека проекта</strong>
-            <p className="muted">Файлы хранятся локально и доступны всем виджетам. Видео — до 25 МБ, изображения — до 8 МБ.</p>
+            <p className="muted">Изображения хранятся локально и доступны всем виджетам.</p>
           </div>
           <Button
             type="button"
@@ -168,13 +140,7 @@ export function MediaPicker({
             ref={fileInput}
             className="media-file-input"
             type="file"
-            accept={
-              kind === 'image'
-                ? 'image/png,image/jpeg,image/webp,image/gif'
-                : kind === 'video'
-                  ? 'video/mp4,video/webm,video/quicktime'
-                  : 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime'
-            }
+            accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(event) => void upload(event.currentTarget.files?.[0])}
           />
         </div>
@@ -185,7 +151,7 @@ export function MediaPicker({
             <div className="media-gallery-empty">
               <ImagePlus size={24} />
               <strong>Галерея пока пуста</strong>
-              <span>Загрузите изображение или видео.</span>
+              <span>Загрузите PNG, JPEG, WebP или GIF до 8 МБ.</span>
             </div>
           ) : null}
           {assets.map((asset) => (
@@ -201,11 +167,7 @@ export function MediaPicker({
                   setOpen(false);
                 }}
               >
-                {assetIsVideo(asset) ? (
-                  <video src={asset.url} muted loop playsInline autoPlay />
-                ) : (
-                  <img src={asset.url} alt="" loading="lazy" />
-                )}
+                <img src={asset.url} alt="" loading="lazy" />
                 <span>{asset.name}</span>
               </button>
               <button

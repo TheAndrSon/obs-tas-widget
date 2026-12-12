@@ -9,7 +9,6 @@ import {
   History as HistoryIcon,
   Link2,
   Minus,
-  Move,
   Palette,
   Pause,
   Pencil,
@@ -23,6 +22,7 @@ import {
 import {
   formatMoney,
   formatTimer,
+  getPath,
   type GoalBarState,
   type PriceTagState,
   type PrizeBarState,
@@ -92,8 +92,6 @@ export default function WidgetPage() {
   const [timeOpen, setTimeOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
-  const [moveMode, setMoveMode] = useState(false);
-  const textPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const [nameDraft, setNameDraft] = useState('');
   const [timeDays, setTimeDays] = useState('0');
   const [timeHours, setTimeHours] = useState('0');
@@ -113,7 +111,6 @@ export default function WidgetPage() {
 
   useEffect(() => {
     setView('menu');
-    setMoveMode(false);
     api
       .widgets()
       .then((list) =>
@@ -124,8 +121,6 @@ export default function WidgetPage() {
       .widget(id)
       .then((widget) => {
         setDetail(widget);
-        const positions = (widget.config.appearance as { textPositions?: Record<string, { x: number; y: number }> } | undefined)?.textPositions;
-        textPositionsRef.current = positions ?? {};
         setTestAmount(String((widget.state as { price?: number } | null)?.price ?? 100));
       })
       .catch((reason: Error) => setError(reason.message));
@@ -152,34 +147,9 @@ export default function WidgetPage() {
   }, [detail?.publicToken]);
 
   useEffect(() => {
-    if (!detail || !['donate-timer', 'goal-bar', 'prize-bar'].includes(detail.type)) return;
+    if (detail?.type !== 'donate-timer') return;
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as {
-        type?: string;
-        element?: string;
-        x?: number;
-        y?: number;
-      };
-      if (data?.type === 'preview-text-reset') {
-        textPositionsRef.current = {};
-        setPreviewPatch((current) => ({
-          values: { 'appearance.textPositions': {} },
-          nonce: (current?.nonce ?? 0) + 1,
-        }));
-        return;
-      }
-      if (data?.type === 'preview-text-position') {
-        if (!data.element || typeof data.x !== 'number' || typeof data.y !== 'number') return;
-        textPositionsRef.current = {
-          ...textPositionsRef.current,
-          [data.element]: { x: data.x, y: data.y },
-        };
-        setPreviewPatch((current) => ({
-          values: { 'appearance.textPositions': textPositionsRef.current },
-          nonce: (current?.nonce ?? 0) + 1,
-        }));
-        return;
-      }
+      const data = event.data as { type?: string; x?: number; y?: number };
       if (data?.type !== 'preview-price-position') return;
       if (typeof data.x !== 'number' || typeof data.y !== 'number') return;
       setPreviewPatch((current) => ({
@@ -193,10 +163,6 @@ export default function WidgetPage() {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [detail?.type]);
-
-  useEffect(() => {
-    if (view !== 'design' && moveMode) setMoveMode(false);
-  }, [view, moveMode]);
 
   const run = async (action: string, payload: Record<string, unknown> = {}) => {
     setBusy(action);
@@ -221,14 +187,18 @@ export default function WidgetPage() {
 
   const resetDonations = async () => {
     if (!detail) return;
-    if (detail.type !== 'donate-timer' && detail.type !== 'goal-bar' && detail.type !== 'prize-bar') {
-      toast('Этот виджет не хранит прогресс донатов', 'error');
+    const sourceId =
+      detail.type === 'donate-timer'
+        ? detail.id
+        : String(getPath(detail.config, 'source.widgetId') ?? '');
+    if (!sourceId) {
+      toast('Сначала выберите таймер-источник', 'error');
       return;
     }
     if (
       !(await confirm({
         title: 'Сбросить прогресс',
-        message: 'Сбросить прогресс только этого виджета? Остальные виджеты сохранят свои суммы.',
+        message: 'Сбросить полученные донаты и обнулить полоску? История донатов сохранится.',
         confirmLabel: 'Сбросить',
         danger: true,
       }))
@@ -237,10 +207,10 @@ export default function WidgetPage() {
     }
     setBusy('reset-goal');
     try {
-      await api.action(id, 'reset-goal');
+      await api.action(sourceId, 'reset-goal');
       const fresh = await api.widget(id);
       setDetail(fresh);
-      toast('Прогресс виджета сброшен');
+      toast('Прогресс полоски сброшен');
     } catch (reason) {
       toast((reason as Error).message, 'error');
     } finally {
@@ -294,16 +264,6 @@ export default function WidgetPage() {
 
   const sendPreviewConfig = (config: Record<string, unknown>) => {
     previewRef.current?.contentWindow?.postMessage({ type: 'preview-config', config }, '*');
-  };
-
-  const sendPreviewProgress = (ratio: number) => {
-    previewRef.current?.contentWindow?.postMessage({ type: 'preview-progress', ratio }, '*');
-  };
-
-  const toggleMoveMode = () => {
-    const next = !moveMode;
-    setMoveMode(next);
-    previewRef.current?.contentWindow?.postMessage({ type: 'text-move', enabled: next }, '*');
   };
 
   const triggerPreviewDonation = () => {
@@ -693,32 +653,6 @@ export default function WidgetPage() {
               <div className="preview-head">
                 <span>Превью · живые настройки без сохранения</span>
                 <div className="preview-actions">
-                  {detail.type === 'goal-bar' || detail.type === 'prize-bar' ? (
-                    <div className="segmented preview-progress" role="group" aria-label="Прогресс превью">
-                      <button type="button" onClick={() => sendPreviewProgress(0)}>
-                        0%
-                      </button>
-                      <button type="button" onClick={() => sendPreviewProgress(0.5)}>
-                        50%
-                      </button>
-                      <button type="button" onClick={() => sendPreviewProgress(1)}>
-                        100%
-                      </button>
-                    </div>
-                  ) : null}
-                  {detail.type === 'donate-timer' ||
-                  detail.type === 'goal-bar' ||
-                  detail.type === 'prize-bar' ? (
-                    <Button
-                      size="sm"
-                      variant={moveMode ? 'primary' : 'secondary'}
-                      icon={<Move size={14} />}
-                      aria-pressed={moveMode}
-                      onClick={toggleMoveMode}
-                    >
-                      {moveMode ? 'Готово' : 'Перемещение'}
-                    </Button>
-                  ) : null}
                   {timer ? (
                     <Button
                       size="sm"
@@ -761,12 +695,7 @@ export default function WidgetPage() {
             </Card>
           </div>
 
-          <div className={`design-settings ${moveMode ? 'design-locked' : ''}`}>
-            {moveMode ? (
-              <div className="design-lock-note">
-                Настройки дизайна заблокированы. Перетащите нужный текст на превью и нажмите «Готово».
-              </div>
-            ) : null}
+          <div className="design-settings">
             <SettingsForm
               manifest={detail.manifest}
               config={detail.config}

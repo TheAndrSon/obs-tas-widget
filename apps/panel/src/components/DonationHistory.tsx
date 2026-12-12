@@ -210,6 +210,7 @@ export function DonationHistory({ widgetId, currency }: { widgetId: string; curr
                   <th>Время+</th>
                   <th>Цена</th>
                   <th>Сообщение</th>
+                  <th>Повтор</th>
                   <th />
                 </tr>
               </thead>
@@ -240,6 +241,7 @@ export function DonationHistory({ widgetId, currency }: { widgetId: string; curr
                       {formatMoney(donation.pricePerMinute, currency)}
                     </td>
                     <td className="message">{donation.message || '—'}</td>
+                    <td className="nowrap muted">{donation.replayCount || '—'}</td>
                     <td>
                       <Button
                         size="sm"

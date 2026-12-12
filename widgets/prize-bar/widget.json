@@ -1,13 +1,22 @@
 {
   "id": "prize-bar",
   "name": "Призовая полоска",
-  "description": "Полоска с сегментами-чекпоинтами: каждый пройденный сегмент даёт прокрут рулетки. Прогресс независим от таймера.",
+  "description": "Полоска с сегментами-чекпоинтами: каждый пройденный сегмент даёт прокрут рулетки.",
   "version": 1,
   "size": {
     "w": 960,
     "h": 220
   },
   "settings": [
+    {
+      "key": "source.widgetId",
+      "type": "widget",
+      "label": "Источник донатов",
+      "default": "",
+      "accepts": [
+        "donate-timer"
+      ]
+    },
     {
       "key": "roulette.widgetId",
       "type": "widget",
@@ -23,7 +32,7 @@
       "type": "toggle",
       "label": "Принимать донаты",
       "default": true,
-      "help": "Выключить — полоска перестанет получать новые донаты, прогресс сохранится."
+      "help": "Заморозить сегменты и прокруты, не останавливая таймер-источник."
     },
     {
       "key": "prize.active",
@@ -185,33 +194,6 @@
       "type": "toggle",
       "label": "Заливать пройденные цветом",
       "default": true
-    },
-    {
-      "key": "appearance.markBackground",
-      "type": "toggle",
-      "label": "Фон круглых сегментов",
-      "default": true
-    },
-    {
-      "key": "appearance.markBorder",
-      "type": "toggle",
-      "label": "Обводка круглых сегментов",
-      "default": true
-    },
-    {
-      "key": "appearance.symbolOutlineWidth",
-      "type": "range",
-      "label": "Обводка символа",
-      "default": 0,
-      "min": 0,
-      "max": 6,
-      "step": 0.5
-    },
-    {
-      "key": "appearance.symbolOutlineColor",
-      "type": "color",
-      "label": "Цвет обводки символа",
-      "default": "#FFFFFF"
     },
     {
       "key": "appearance.dimMode",

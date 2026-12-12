@@ -1,7 +1,6 @@
 import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 import { designPreview, shouldApplyLiveState } from '../shared/design';
-import { applyTextPositions, enableTextMove } from '../shared/text-move';
 
 type TimeFormat = 'hhmmss' | 'ddhhmmss';
 type ViewMode = 'full' | 'price' | 'goal';
@@ -94,50 +93,6 @@ let baseRemaining = 0;
 let baseTimestamp = performance.now();
 let running = false;
 let priceDragging = false;
-let priceFlickerTimer: number | null = null;
-let priceFlickerEnabled = false;
-let priceFlickerInterval = 6;
-let lastTimerText = '';
-
-function setPriceFlicker(enabled: boolean, interval: number): void {
-  priceFlickerInterval = interval;
-  if (enabled === priceFlickerEnabled) {
-    if (enabled && priceFlickerTimer === null) schedulePriceFlicker();
-    return;
-  }
-  priceFlickerEnabled = enabled;
-  if (!enabled) {
-    if (priceFlickerTimer !== null) window.clearTimeout(priceFlickerTimer);
-    priceFlickerTimer = null;
-    priceEl.classList.remove('price-flicker');
-    return;
-  }
-  schedulePriceFlicker();
-}
-
-function schedulePriceFlicker(): void {
-  if (!priceFlickerEnabled || priceFlickerTimer !== null) return;
-  const delay = designMode
-    ? 5000 + Math.random() * 5000
-    : Math.max(3, priceFlickerInterval) * 60_000 * (0.7 + Math.random() * 0.6);
-  priceFlickerTimer = window.setTimeout(() => {
-    priceFlickerTimer = null;
-    priceEl.classList.add('price-flicker');
-    window.setTimeout(() => {
-      priceEl.classList.remove('price-flicker');
-      schedulePriceFlicker();
-    }, 1800);
-  }, delay);
-}
-
-function updateTimerText(value: number): void {
-  const text = formatTimer(value, state?.timeFormat ?? 'hhmmss');
-  if (text === lastTimerText) return;
-  lastTimerText = text;
-  timerEl.innerHTML = [...text]
-    .map((char) => (char === ':' ? '<span class="colon">:</span>' : char))
-    .join('');
-}
 
 const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 const eventQueue: DonationPayload[] = [];
@@ -229,14 +184,6 @@ function applyState(next: WidgetState): void {
   root.setProperty('--price-alpha', String(next.priceOpacity ?? 0.35));
   root.setProperty('--price-tint', next.priceTint ?? '#17121F');
   root.setProperty('--caption-size', `${next.captionSize ?? 15}px`);
-  const border = next.appearance?.priceBorderEffect ?? 'solid';
-  root.setProperty('--price-outline-width', `${next.appearance?.priceBorderWidth ?? 1}px`);
-  root.setProperty(
-    '--price-outline-color',
-    next.appearance?.priceBorderColor ?? 'rgba(255,255,255,0.28)',
-  );
-  priceEl.dataset.effect = border;
-  setPriceFlicker(border === 'flicker', next.appearance?.priceBorderInterval ?? 6);
   root.setProperty('--event-speed', `${next.donationSpeed ?? 320}ms`);
 
   priceValue.textContent = formatAmount(next.price);
@@ -258,14 +205,6 @@ function applyState(next: WidgetState): void {
   endedEl.textContent = next.endedMessage;
   captionEl.textContent = next.caption;
   captionEl.hidden = !next.caption.trim();
-  applyTextPositions(
-    panel,
-    [
-      { key: 'caption', element: captionEl },
-      { key: 'timer', element: timerEl },
-    ],
-    next.appearance,
-  );
   endedEl.hidden = next.remaining > 0;
   panel.classList.toggle('ended', next.remaining <= 0);
 }
@@ -287,7 +226,7 @@ function paint(now: number): void {
     const left = currentLeft();
     const mode = state?.timeFormat ?? 'hhmmss';
 
-    updateTimerText(left);
+    timerEl.textContent = formatTimer(left, mode);
     timerEl.classList.toggle('long', left >= 3600);
     timerEl.classList.toggle('dd', mode === 'ddhhmmss');
     panel.classList.toggle('low', left > 0 && left <= 60);
@@ -360,20 +299,6 @@ if (designMode) {
   };
   priceEl.addEventListener('pointerup', stop);
   priceEl.addEventListener('pointercancel', stop);
-}
-
-let stopTextMove: (() => void) | null = null;
-function setTextMoveMode(enabled: boolean): void {
-  if (enabled) {
-    stopTextMove?.();
-    stopTextMove = enableTextMove(panel, [
-      { key: 'caption', element: captionEl },
-      { key: 'timer', element: timerEl },
-    ]);
-  } else {
-    stopTextMove?.();
-    stopTextMove = null;
-  }
 }
 
 function nextEvent(): void {
@@ -453,8 +378,7 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
   const priceBackground = getPath(config, 'appearance.priceBackground');
   const priceOpacity = getPath(config, 'appearance.priceOpacity');
   const priceTint = getPath(config, 'appearance.priceTint');
-  const captionSize =
-    getPath(config, 'appearance.timerText.captionSize') ?? getPath(config, 'appearance.captionSize');
+  const captionSize = getPath(config, 'appearance.captionSize');
   const duration = getPath(config, 'appearance.donationHold');
   const speed = getPath(config, 'appearance.donationSpeed');
   const donationOverlay = getPath(config, 'appearance.donationOverlay');
@@ -496,10 +420,6 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
 
 window.addEventListener('message', (event) => {
   const data = event.data as { type?: string; config?: Record<string, unknown>; payload?: DonationPayload };
-  if (data?.type === 'text-move') {
-    setTextMoveMode(Boolean((data as { enabled?: boolean }).enabled));
-    return;
-  }
   if (data?.type === 'preview-config' && data.config) applyPreviewConfig(data.config);
   if (data?.type === 'preview-donation' && data.payload) enqueueEvent(data.payload);
 });

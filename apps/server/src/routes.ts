@@ -5,7 +5,6 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   getPath,
   type AppSettings,
-  type AuctionState,
   type DonationFilters,
   type WidgetManifest,
   type WidgetRecord,
@@ -34,14 +33,12 @@ type MediaAsset = {
   name: string;
   url: string;
   mimeType: string;
-  kind: 'image' | 'video';
   size: number;
 };
 
 const IMAGE_TYPES = {
   'image/png': {
     ext: 'png',
-    kind: 'image',
     matches: (data: Buffer) =>
       data.length >= 24 &&
       data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
@@ -49,7 +46,6 @@ const IMAGE_TYPES = {
   },
   'image/jpeg': {
     ext: 'jpg',
-    kind: 'image',
     matches: (data: Buffer) =>
       data.length >= 4 &&
       data[0] === 0xff &&
@@ -60,7 +56,6 @@ const IMAGE_TYPES = {
   },
   'image/webp': {
     ext: 'webp',
-    kind: 'image',
     matches: (data: Buffer) =>
       data.length >= 16 &&
       data.toString('ascii', 0, 4) === 'RIFF' &&
@@ -68,56 +63,26 @@ const IMAGE_TYPES = {
   },
   'image/gif': {
     ext: 'gif',
-    kind: 'image',
     matches: (data: Buffer) =>
       data.length >= 14 &&
       ['GIF87a', 'GIF89a'].includes(data.toString('ascii', 0, 6)) &&
       data[data.length - 1] === 0x3b,
   },
-  'video/mp4': {
-    ext: 'mp4',
-    kind: 'video',
-    matches: (data: Buffer) => data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp',
-  },
-  'video/quicktime': {
-    ext: 'mov',
-    kind: 'video',
-    matches: (data: Buffer) => data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp',
-  },
-  'video/webm': {
-    ext: 'webm',
-    kind: 'video',
-    matches: (data: Buffer) =>
-      data.length >= 4 &&
-      data[0] === 0x1a &&
-      data[1] === 0x45 &&
-      data[2] === 0xdf &&
-      data[3] === 0xa3,
-  },
 } as const;
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
-const MEDIA_FILE_PATTERN = /^([a-f0-9-]{36})--([\p{L}\p{N}_-]{1,48})\.(png|jpg|webp|gif|mp4|webm|mov)$/iu;
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+const MEDIA_FILE_PATTERN = /^([a-f0-9-]{36})--([\p{L}\p{N}_-]{1,48})\.(png|jpg|webp|gif)$/iu;
 
 function mediaRecord(fileName: string, size: number): MediaAsset | null {
   const match = MEDIA_FILE_PATTERN.exec(fileName);
   if (!match) return null;
   const [, id, slug, ext] = match;
-  const mimeType =
-    ext === 'jpg'
-      ? 'image/jpeg'
-      : ext === 'mov'
-        ? 'video/quicktime'
-        : ext === 'mp4' || ext === 'webm'
-          ? `video/${ext}`
-          : `image/${ext}`;
+  const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
   return {
     id: id!,
     name: slug!.replace(/[-_]+/g, ' '),
     url: `${BASE_URL}/media/${encodeURIComponent(fileName)}`,
     mimeType,
-    kind: mimeType.startsWith('video/') ? 'video' : 'image',
     size,
   };
 }
@@ -160,16 +125,16 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
 
   app.post(
     '/api/media',
-    { bodyLimit: 36 * 1024 * 1024 },
+    { bodyLimit: 12 * 1024 * 1024 },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const body = (request.body ?? {}) as { name?: string; mimeType?: string; dataBase64?: string };
-      const mediaType = body.mimeType && Object.hasOwn(IMAGE_TYPES, body.mimeType)
+      const imageType = body.mimeType && Object.hasOwn(IMAGE_TYPES, body.mimeType)
         ? IMAGE_TYPES[body.mimeType as keyof typeof IMAGE_TYPES]
         : undefined;
-      if (!mediaType || typeof body.dataBase64 !== 'string' || body.dataBase64.length > 34_000_000) {
+      if (!imageType || typeof body.dataBase64 !== 'string' || body.dataBase64.length > 11_200_000) {
         return reply.code(400).send({
           ok: false,
-          error: { code: 'VALIDATION', message: 'Поддерживаются PNG, JPEG, WebP, GIF, MP4, WebM и MOV. Видео — до 25 МБ, изображения — до 8 МБ.' },
+          error: { code: 'VALIDATION', message: 'Поддерживаются PNG, JPEG, WebP и GIF до 8 МБ.' },
         });
       }
 
@@ -177,34 +142,31 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
       if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
         return reply.code(400).send({
           ok: false,
-          error: { code: 'VALIDATION', message: 'Файл имеет неверный формат.' },
+          error: { code: 'VALIDATION', message: 'Файл изображения имеет неверный формат.' },
         });
       }
       const content = Buffer.from(encoded, 'base64');
-      const limit = mediaType.kind === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-      if (content.length === 0 || content.length > limit || !mediaType.matches(content)) {
+      if (
+        content.length === 0 ||
+        content.length > MAX_MEDIA_BYTES ||
+        !imageType.matches(content)
+      ) {
         return reply.code(400).send({
           ok: false,
-          error: {
-            code: 'VALIDATION',
-            message:
-              mediaType.kind === 'video'
-                ? 'Видео не прошло проверку или превышает 25 МБ.'
-                : 'Изображение не прошло проверку или превышает 8 МБ.',
-          },
+          error: { code: 'VALIDATION', message: 'Файл не прошёл проверку или превышает 8 МБ.' },
         });
       }
 
-      const rawName = typeof body.name === 'string' ? body.name : mediaType.kind;
+      const rawName = typeof body.name === 'string' ? body.name : 'image';
       const slug =
         path
           .basename(rawName, path.extname(rawName))
           .normalize('NFC')
           .replace(/[^\p{L}\p{N}_-]+/gu, '-')
           .replace(/^-+|-+$/g, '')
-          .slice(0, 48) || mediaType.kind;
+          .slice(0, 48) || 'image';
       const id = randomUUID();
-      const fileName = `${id}--${slug}.${mediaType.ext}`;
+      const fileName = `${id}--${slug}.${imageType.ext}`;
       await mkdir(MEDIA_DIR, { recursive: true });
       await writeFile(path.join(MEDIA_DIR, fileName), content, { flag: 'wx' });
       return reply.code(201).send(mediaRecord(fileName, content.length));
@@ -260,7 +222,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
     }
     const manifest = manifests.get(type)!;
     const config = defaultsConfig(manifest);
-    const needsTimer = type === 'price-tag';
+    const needsTimer = type === 'price-tag' || type === 'goal-bar' || type === 'prize-bar';
     if (needsTimer) {
       const timer = store
         .listWidgets(LOCAL_USER_ID)
@@ -480,14 +442,9 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
   app.get('/api/auction', async () => store.getAuction());
 
   app.patch('/api/auction', async (request: FastifyRequest) => {
-    const body = (request.body ?? {}) as {
-      active?: boolean;
-      name?: string;
-      rules?: Partial<AuctionState['rules']>;
-    };
+    const body = (request.body ?? {}) as { active?: boolean; name?: string };
     if (typeof body.active === 'boolean') store.setAuctionActive(body.active);
     if (typeof body.name === 'string') store.setAuctionName(body.name);
-    if (body.rules && typeof body.rules === 'object') store.updateAuctionRules(body.rules);
     return store.getAuction();
   });
 
@@ -759,8 +716,6 @@ export function initialState(config: Record<string, unknown>): Record<string, un
     paused: true,
     currentPrice: price?.base ?? 50,
     goalRaised: 0,
-    raised: 0,
-    currency: 'RUB',
     lastRuleRuns: {},
     updatedAt: new Date().toISOString(),
   };

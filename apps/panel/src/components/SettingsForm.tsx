@@ -52,90 +52,31 @@ const GROUP_ORDER = [
   'sources',
 ];
 
-type AppearanceSection = {
-  title: string;
-  keys?: string[];
-  prefixes?: string[];
-};
-
-const APPEARANCE_SECTIONS: AppearanceSection[] = [
+const APPEARANCE_SECTIONS = [
   {
-    title: 'Материал',
-    keys: ['appearance.material', 'appearance.glass', 'appearance.tinted', 'appearance.tint', 'appearance.gradientTo'],
-  },
-  {
-    title: 'Фон и видео',
+    title: 'Фон',
     keys: [
-      'appearance.background',
-      'appearance.backgroundImage',
-      'appearance.backgroundImageEnabled',
-      'appearance.backgroundImageX',
-      'appearance.backgroundImageY',
-      'appearance.backgroundImageOpacity',
-      'appearance.backgroundImageDim',
-      'appearance.backgroundVideo',
-      'appearance.backgroundVideoEnabled',
-      'appearance.backgroundVideoOpacity',
-      'appearance.backgroundVideoDim',
-      'appearance.backgroundVideoAlpha',
-      'appearance.backgroundVideoLoop',
+      'background',
+      'backgroundImage',
+      'backgroundImageEnabled',
+      'backgroundImageX',
+      'backgroundImageY',
+      'backgroundImageOpacity',
+      'backgroundImageDim',
+      'gradient',
+      'gradientTo',
     ],
   },
+  { title: 'Материал', keys: ['opaque', 'glass', 'tinted', 'tint'] },
+  { title: 'Цвета и прозрачность', keys: ['accent', 'text', 'contentTransparency'] },
   {
     title: 'Форма, тень и обводка',
-    keys: [
-      'appearance.radius',
-      'appearance.shadow',
-      'appearance.shadowStrength',
-      'appearance.borderWidth',
-      'appearance.borderColor',
-      'appearance.borderStyle',
-      'appearance.borderInterval',
-    ],
+    keys: ['radius', 'shadow', 'shadowStrength', 'borderWidth', 'borderColor', 'borderStyle', 'borderFlicker', 'barOutlineWidth', 'barOutlineColor'],
   },
-  { title: 'Цвета и прозрачность', keys: ['appearance.accent', 'appearance.text', 'appearance.contentTransparency'] },
-  {
-    title: 'Текст',
-    keys: [
-      'appearance.textFont',
-      'appearance.textShadow',
-      'appearance.textShadowColor',
-      'appearance.textShadowBlur',
-      'appearance.textShadowX',
-      'appearance.textShadowY',
-    ],
-  },
-  { title: 'Эффекты фона', prefixes: ['appearance.particles.'] },
-  {
-    title: 'Шкала',
-    prefixes: ['appearance.bar.'],
-    keys: ['appearance.barOutlineWidth', 'appearance.barOutlineColor', 'appearance.barOutlineEffect'],
-  },
-  {
-    title: 'Цена за минуту',
-    keys: [
-      'appearance.showPrice',
-      'appearance.priceBackground',
-      'appearance.priceOpacity',
-      'appearance.priceTint',
-      'appearance.priceBorderWidth',
-      'appearance.priceBorderColor',
-      'appearance.priceBorderEffect',
-      'appearance.priceBorderInterval',
-    ],
-  },
-  { title: 'Текст таймера', prefixes: ['appearance.timerText.'] },
-  { title: 'Изображение награды', keys: ['appearance.imageUrl'] },
+  { title: 'Цена за минуту', keys: ['showPrice', 'priceX', 'priceY', 'priceBackground', 'priceOpacity', 'priceTint'] },
+  { title: 'Заголовок таймера', keys: ['captionSize'] },
+  { title: 'Изображение награды', keys: ['imageUrl'] },
 ];
-
-function sectionMatches(section: AppearanceSection, key: string): boolean {
-  return (
-    section.keys?.includes(key) === true ||
-    section.keys?.includes(key.split('.').at(-1) ?? '') === true ||
-    section.prefixes?.some((prefix) => key.startsWith(prefix)) === true
-  );
-}
-
 
 export function SettingsForm({
   manifest,
@@ -193,16 +134,6 @@ export function SettingsForm({
   }, [manifest.settings, visibleGroups]);
 
   const validationMessage = useMemo(() => {
-    const particleType = String(getPath(draft, 'appearance.particles.type') ?? 'none');
-    const sizeMin = Number(getPath(draft, 'appearance.particles.sizeMin') ?? 0);
-    const sizeMax = Number(getPath(draft, 'appearance.particles.sizeMax') ?? 0);
-    if (particleType !== 'none' && sizeMax < sizeMin) {
-      return 'Максимальный размер частиц не может быть меньше минимального.';
-    }
-    const barFill = String(getPath(draft, 'appearance.bar.fill') ?? 'gradient');
-    if (barFill === 'image' && !getPath(draft, 'appearance.bar.image')) {
-      return 'Выберите изображение для заливки шкалы.';
-    }
     if (manifest.id !== 'prize-bar') return '';
     const interval = Number(getPath(draft, 'prize.interval') ?? 0);
     const max = Number(getPath(draft, 'prize.max') ?? 0);
@@ -216,32 +147,14 @@ export function SettingsForm({
     setDraft((current) => {
       const next = structuredClone(current);
       setPath(next, path, value);
-      if (path === 'appearance.material' && typeof value === 'string' && value !== 'none') {
-        setPath(next, 'appearance.background', true);
-      }
       return next;
     });
     setDirty(true);
   };
 
   const isSettingVisible = (field: SettingField): boolean => {
-    const material = String(getPath(draft, 'appearance.material') ?? 'none');
-    const borderStyle = String(getPath(draft, 'appearance.borderStyle') ?? 'solid');
-    const particles = String(getPath(draft, 'appearance.particles.type') ?? 'none');
-    const particlePalette = String(getPath(draft, 'appearance.particles.palette') ?? 'custom');
-    const barFill = String(getPath(draft, 'appearance.bar.fill') ?? 'gradient');
-    const showPrice = Boolean(getPath(draft, 'appearance.showPrice'));
-    const showVideo = Boolean(getPath(draft, 'appearance.backgroundVideo'));
-
-    if (field.key === 'appearance.opaque' || field.key === 'appearance.gradient') return false;
-    if (field.key === 'appearance.glass') {
-      return ['glass', 'frosted', 'neon'].includes(material);
-    }
-    if (field.key === 'appearance.tinted' || field.key === 'appearance.tint') {
-      return material !== 'none';
-    }
     if (field.key === 'appearance.gradientTo') {
-      return ['gradient', 'metal', 'neon'].includes(material);
+      return Boolean(getPath(draft, 'appearance.gradient'));
     }
     if (
       field.key === 'appearance.backgroundImageEnabled' ||
@@ -252,67 +165,11 @@ export function SettingsForm({
     ) {
       return Boolean(getPath(draft, 'appearance.backgroundImage'));
     }
-    if (
-      field.key === 'appearance.backgroundVideoEnabled' ||
-      field.key === 'appearance.backgroundVideoOpacity' ||
-      field.key === 'appearance.backgroundVideoDim' ||
-      field.key === 'appearance.backgroundVideoAlpha' ||
-      field.key === 'appearance.backgroundVideoLoop'
-    ) {
-      return showVideo;
+    if (field.key === 'appearance.tint') {
+      return getPath(draft, 'appearance.tinted') !== false;
     }
-    if (field.key === 'appearance.borderInterval') {
-      return borderStyle === 'flicker';
-    }
-    if (
-      field.key === 'appearance.textShadowColor' ||
-      field.key === 'appearance.textShadowBlur' ||
-      field.key === 'appearance.textShadowX' ||
-      field.key === 'appearance.textShadowY'
-    ) {
-      return Boolean(getPath(draft, 'appearance.textShadow'));
-    }
-    if (field.key.startsWith('appearance.particles.')) {
-      if (field.key === 'appearance.particles.type') return true;
-      if (field.key === 'appearance.particles.palette') return particles !== 'none';
-      if (
-        field.key === 'appearance.particles.color1' ||
-        field.key === 'appearance.particles.color2' ||
-        field.key === 'appearance.particles.color3'
-      ) {
-        return particles !== 'none' && particlePalette === 'custom';
-      }
-      return particles !== 'none';
-    }
-    if (field.key.startsWith('appearance.bar.')) {
-      if (field.key === 'appearance.bar.fill') return true;
-      if (field.key === 'appearance.bar.color2') return barFill === 'gradient';
-      if (
-        field.key === 'appearance.bar.image' ||
-        field.key === 'appearance.bar.imageX' ||
-        field.key === 'appearance.bar.imageY' ||
-        field.key === 'appearance.bar.imageOpacity'
-      ) {
-        return barFill === 'image';
-      }
-      return true;
-    }
-    if (field.key === 'appearance.barOutlineWidth' || field.key === 'appearance.barOutlineColor' || field.key === 'appearance.barOutlineEffect') {
-      return Number(getPath(draft, 'appearance.barOutlineWidth') ?? 0) > 0;
-    }
-    if (
-      field.key === 'appearance.priceBackground' ||
-      field.key === 'appearance.priceOpacity' ||
-      field.key === 'appearance.priceTint' ||
-      field.key === 'appearance.priceBorderWidth' ||
-      field.key === 'appearance.priceBorderColor' ||
-      field.key === 'appearance.priceBorderEffect' ||
-      field.key === 'appearance.priceBorderInterval'
-    ) {
-      if (field.key === 'appearance.priceBorderInterval') {
-        return showPrice && getPath(draft, 'appearance.priceBorderEffect') === 'flicker';
-      }
-      return showPrice;
+    if (field.key === 'appearance.borderFlicker') {
+      return getPath(draft, 'appearance.borderStyle') === 'neon';
     }
     return true;
   };
@@ -349,16 +206,6 @@ export function SettingsForm({
         return (
           <Field key={field.key} label={field.label} help={field.help}>
             <MediaPicker
-              value={String(value ?? field.default)}
-              onChange={(next) => setValue(field.key, next)}
-            />
-          </Field>
-        );
-      case 'media':
-        return (
-          <Field key={field.key} label={field.label} help={field.help}>
-            <MediaPicker
-              kind="video"
               value={String(value ?? field.default)}
               onChange={(next) => setValue(field.key, next)}
             />
@@ -523,19 +370,16 @@ export function SettingsForm({
             {group === 'appearance' ? (
               <div className="design-setting-sections">
                 {APPEARANCE_SECTIONS.map((section, index) => {
-                  const sectionFields = visibleFields.filter((field) =>
-                    sectionMatches(section, field.key),
-                  );
+                  const sectionFields = visibleFields
+                    .filter((field) =>
+                      section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                    )
+                    .sort(
+                      (a, b) =>
+                        section.keys.indexOf(a.key.split('.').at(-1) ?? '') -
+                        section.keys.indexOf(b.key.split('.').at(-1) ?? ''),
+                    );
                   if (sectionFields.length === 0) return null;
-                  const order = section.keys ?? [];
-                  const sorted = [...sectionFields].sort((a, b) => {
-                    const ai = order.indexOf(a.key);
-                    const bi = order.indexOf(b.key);
-                    if (ai === -1 && bi === -1) return 0;
-                    if (ai === -1) return 1;
-                    if (bi === -1) return -1;
-                    return ai - bi;
-                  });
                   return (
                     <details
                       className="design-setting-section"
@@ -546,12 +390,15 @@ export function SettingsForm({
                         <span>{section.title}</span>
                         <i>{sectionFields.length}</i>
                       </summary>
-                      <div className="form-grid">{sorted.map(renderField)}</div>
+                      <div className="form-grid">{sectionFields.map(renderField)}</div>
                     </details>
                   );
                 })}
                 {visibleFields.some(
-                  (field) => !APPEARANCE_SECTIONS.some((section) => sectionMatches(section, field.key)),
+                  (field) =>
+                    !APPEARANCE_SECTIONS.some((section) =>
+                      section.keys.includes(field.key.split('.').at(-1) ?? ''),
+                    ),
                 ) ? (
                   <details className="design-setting-section">
                     <summary>
@@ -561,7 +408,7 @@ export function SettingsForm({
                           visibleFields.filter(
                             (field) =>
                               !APPEARANCE_SECTIONS.some((section) =>
-                                sectionMatches(section, field.key),
+                                section.keys.includes(field.key.split('.').at(-1) ?? ''),
                               ),
                           ).length
                         }
@@ -572,7 +419,7 @@ export function SettingsForm({
                         .filter(
                           (field) =>
                             !APPEARANCE_SECTIONS.some((section) =>
-                              sectionMatches(section, field.key),
+                              section.keys.includes(field.key.split('.').at(-1) ?? ''),
                             ),
                         )
                         .map(renderField)}

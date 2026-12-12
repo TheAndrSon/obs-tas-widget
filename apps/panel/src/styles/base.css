@@ -51,11 +51,6 @@ button {
   font: inherit;
 }
 
-input,
-textarea {
-  -webkit-user-drag: none;
-}
-
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -2411,71 +2406,6 @@ input[type='number'] {
   margin-bottom: 12px;
 }
 
-.auction-rules {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 14px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface-2) 82%, transparent);
-}
-
-.auction-rules-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.auction-rules-head span {
-  color: var(--text-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.auction-rules textarea {
-  min-height: 110px;
-  resize: vertical;
-}
-
-.auction-rules-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.auction-rules-controls .switch-row {
-  flex: 1 1 180px;
-}
-
-.auction-rules-size {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-2);
-  font-size: 12px;
-}
-
-.auction-rules-size .input {
-  width: 74px;
-}
-
-.auction-rules-preview {
-  padding-top: 10px;
-  border-top: 1px solid var(--outline);
-  color: var(--text);
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-
-.auction-rules-preview ol {
-  margin: 0;
-  padding-left: 24px;
-}
-
 .auction-search {
   display: flex;
   align-items: center;
@@ -4030,30 +3960,6 @@ input[type='number'] {
   min-width: 0;
 }
 
-.design-settings.design-locked {
-  pointer-events: none;
-  opacity: 0.55;
-}
-
-.design-lock-note {
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--outline));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
-  color: var(--warning);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.preview-progress {
-  height: 30px;
-}
-
-.preview-progress button {
-  padding: 0 9px;
-  font-size: 11px;
-}
-
 /* ---------------------------------------------------------------- responsive */
 
 @media (max-width: 980px) {
@@ -4521,8 +4427,7 @@ input[type='number'] {
   background: var(--surface-2);
 }
 
-.media-picker-current > img,
-.media-picker-current > video {
+.media-picker-current > img {
   display: block;
   flex: none;
   width: 104px;
@@ -4631,8 +4536,7 @@ input[type='number'] {
   cursor: pointer;
 }
 
-.media-asset-select img,
-.media-asset-select video {
+.media-asset-select img {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;

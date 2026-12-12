@@ -5,7 +5,7 @@ import { shouldApplyLiveState } from '../shared/design';
 type Appearance = PanelAppearance;
 
 type SpinTask = { id: string; label: string; weight: number; imageUrl?: string };
-type Lights = { enabled: boolean; symbol: string; count: number; size: number; color: string; offset: number };
+type Lights = { enabled: boolean; symbol: string; count: number; size: number; color: string };
 type Segment = { task: SpinTask; start: number; end: number; color: string };
 
 type State = {
@@ -170,7 +170,7 @@ function buildLights(lights: Lights): void {
   lightsEl.style.setProperty('--light-size', `${lights.size}px`);
   if (!lights.enabled) return;
   const count = Math.max(0, Math.min(48, Math.round(lights.count)));
-  const radius = 320 + Math.max(0, lights.offset ?? 0);
+  const radius = 320;
   for (let index = 0; index < count; index += 1) {
     const angle = (index * 360) / count - 90;
     const radians = (angle * Math.PI) / 180;
@@ -326,7 +326,7 @@ const PREVIEW_STATE: State = {
   eliminatedIds: [],
   centerImage: '',
   palette: 'violet',
-  lights: { enabled: true, symbol: '★', count: 18, size: 10, color: '#FFD166', offset: 0 },
+  lights: { enabled: true, symbol: '★', count: 18, size: 10, color: '#FFD166' },
   panelBackground: true,
   appearance: { accent: '#A78BFA', text: '#F2EDE7', glass: 0.55, tint: '#17121F', tinted: true },
 };
@@ -411,7 +411,6 @@ window.addEventListener('message', (event) => {
         lightCount?: number;
         lightSize?: number;
         lightColor?: string;
-        lightOffset?: number;
       };
       appearance?: Appearance & { background?: boolean };
     };
@@ -434,7 +433,6 @@ window.addEventListener('message', (event) => {
       count: Number(data.config.wheel?.lightCount ?? base.lights.count),
       size: Number(data.config.wheel?.lightSize ?? base.lights.size),
       color: data.config.wheel?.lightColor ?? base.lights.color,
-      offset: Number(data.config.wheel?.lightOffset ?? base.lights.offset),
     },
     colors: base.colors,
     panelBackground: data.config.appearance?.background !== false,

@@ -4,18 +4,6 @@
  * правила рамки/тени, чтобы обводка не уменьшала содержимое.
  */
 
-@property --panel-glow-alpha {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 1;
-}
-
-@property --panel-outline-color {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: rgba(255, 255, 255, 0.12);
-}
-
 html {
   scrollbar-gutter: stable;
 }
@@ -27,7 +15,7 @@ html {
   box-shadow: var(--panel-box-shadow, none) !important;
 }
 
-.glass.no-bg {
+body .glass.no-bg {
   background: transparent !important;
   outline-color: var(--panel-outline-color, rgba(255, 255, 255, 0.12)) !important;
   box-shadow: var(--panel-box-shadow, none) !important;
@@ -36,12 +24,11 @@ html {
 }
 
 .glass::after {
-  z-index: -3 !important;
   background-position: var(--panel-image-x, 50%) var(--panel-image-y, 50%) !important;
   filter: brightness(calc(1 - var(--panel-image-dim, 0)));
 }
 
-.glass.no-bg::after {
+body .glass.no-bg::after {
   display: block !important;
 }
 
@@ -55,123 +42,7 @@ html {
   display: none !important;
 }
 
-body .glass.no-bg {
-  box-shadow: var(--panel-box-shadow, none) !important;
-}
-
-body .glass:not(.price):not(.no-bg):not(.video-alpha) {
-  background: var(--panel-bg, transparent) !important;
-}
-
-.panel-video {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-.glass.video-alpha {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-.panel-particles {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-body.glow-flicker .glass {
-  animation: panelFlicker 1.8s ease-in-out both;
-}
-
-body.glow-pulse .glass {
-  animation: panelPulse 2.8s ease-in-out infinite;
-}
-
-body.glow-halo .glass {
-  animation: panelHalo 4.8s ease-in-out infinite;
-}
-
-body.glow-shimmer .glass {
-  animation: panelShimmer 4s linear infinite;
-}
-
-@keyframes panelFlicker {
-  0%, 100% { --panel-glow-alpha: 1; }
-  11% { --panel-glow-alpha: 0.25; }
-  19% { --panel-glow-alpha: 0.92; }
-  32% { --panel-glow-alpha: 0.38; }
-  44% { --panel-glow-alpha: 1; }
-  58% { --panel-glow-alpha: 0.55; }
-  70% { --panel-glow-alpha: 1; }
-  82% { --panel-glow-alpha: 0.7; }
-}
-
-@keyframes panelPulse {
-  0%, 100% { --panel-glow-alpha: 0.45; outline-offset: 0; }
-  50% { --panel-glow-alpha: 1.25; outline-offset: 2px; }
-}
-
-@keyframes panelHalo {
-  0%, 100% { --panel-glow-alpha: 0.5; outline-offset: 0; }
-  50% { --panel-glow-alpha: 1.35; outline-offset: 3px; }
-}
-
-@keyframes panelShimmer {
-  0%, 100% {
-    --panel-glow-alpha: 0.55;
-    --panel-outline-color: var(--panel-glow-color);
-  }
-  50% {
-    --panel-glow-alpha: 1.25;
-    --panel-outline-color: var(--panel-shimmer-color);
-  }
-}
-
-@keyframes barPulse {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.35); }
-}
-
-@keyframes barShimmer {
-  0% { background-position: 0 0; }
-  100% { background-position: 220% 0; }
-}
-
-@keyframes barOutlinePulse {
-  0%, 100% { box-shadow: 0 0 0 var(--bar-outline-width, 0px) var(--bar-outline-color, transparent); }
-  50% { box-shadow: 0 0 12px var(--bar-outline-color, transparent), 0 0 0 calc(var(--bar-outline-width, 0px) + 1px) var(--bar-outline-color, transparent); }
-}
-
-body .timer,
-body .timer .colon,
-body .caption,
-body .price-value,
-body .value,
-body .bar-label,
-body .label {
-  font-family: var(--font, 'Manrope', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif);
-}
-
-.move-enabled .text-movable {
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
-  outline: 1px dashed color-mix(in srgb, var(--accent) 75%, transparent);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-
-.move-enabled .text-movable:active {
-  cursor: grabbing;
+body.neon-flicker .glass {
+  filter: brightness(0.45) saturate(0.8);
+  transition: filter 0.06s linear;
 }

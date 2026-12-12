@@ -41,7 +41,6 @@ export type MediaAsset = {
   name: string;
   url: string;
   mimeType: string;
-  kind: 'image' | 'video';
   size: number;
 };
 
@@ -142,11 +141,6 @@ export const api = {
     request<AuctionState>('/api/auction', {
       method: 'PATCH',
       body: JSON.stringify({ name }),
-    }),
-  setAuctionRules: (rules: Partial<AuctionState['rules']>) =>
-    request<AuctionState>('/api/auction', {
-      method: 'PATCH',
-      body: JSON.stringify({ rules }),
     }),
   auctionHistory: () => request<AuctionHistoryEntry[]>('/api/auction/history'),
   auctionTimer: (
