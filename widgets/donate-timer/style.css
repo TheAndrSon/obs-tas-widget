@@ -76,73 +76,17 @@ body.preview-scene {
   top: calc(var(--price-y, 50) * 1%);
   transform: translate(-50%, -50%);
   height: 78px;
-  padding: 0 30px;
-  border-radius: 999px;
+  padding: 0 10px;
   display: flex;
   align-items: baseline;
   gap: 8px;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--price-tint, var(--glass-tint)) calc(var(--price-alpha, 0.35) * 100%), transparent);
-  outline: var(--price-outline-width, 1px) solid var(--price-outline-color, rgba(255, 255, 255, 0.28));
-  outline-offset: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
   opacity: 0;
   animation: fadeIn 0.5s 0.1s ease-out forwards;
   touch-action: none;
-}
-
-.price[data-effect='neon'] {
-  box-shadow:
-    0 0 5px var(--price-outline-color),
-    0 0 16px color-mix(in srgb, var(--price-outline-color) 80%, transparent),
-    0 0 36px color-mix(in srgb, var(--price-outline-color) 55%, transparent);
-}
-
-.price[data-effect='pulse'] {
-  animation: pricePulse 2.8s ease-in-out infinite;
-}
-
-.price[data-effect='halo'] {
-  box-shadow:
-    0 0 8px color-mix(in srgb, var(--price-outline-color) 75%, transparent),
-    0 0 28px color-mix(in srgb, var(--price-outline-color) 45%, transparent);
-  animation: priceHalo 4.8s ease-in-out infinite;
-}
-
-.price[data-effect='flicker'] {
-  box-shadow:
-    0 0 5px var(--price-outline-color),
-    0 0 18px color-mix(in srgb, var(--price-outline-color) 70%, transparent),
-    0 0 38px color-mix(in srgb, var(--price-outline-color) 45%, transparent);
-}
-
-.price.price-flicker {
-  animation: priceFlicker 1.8s ease-in-out both;
-}
-
-@keyframes pricePulse {
-  0%, 100% { outline-offset: 0; filter: brightness(1); }
-  50% { outline-offset: 3px; filter: brightness(1.18); }
-}
-
-@keyframes priceHalo {
-  0%, 100% { outline-offset: 0; opacity: 0.9; }
-  50% { outline-offset: 4px; opacity: 1; }
-}
-
-@keyframes priceFlicker {
-  0%, 100% { opacity: 1; }
-  14% { opacity: 0.45; }
-  22% { opacity: 1; }
-  36% { opacity: 0.6; }
-  48% { opacity: 1; }
-  62% { opacity: 0.72; }
-  74% { opacity: 1; }
-}
-
-body .price.no-bg {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 
 body.price-draggable .price {

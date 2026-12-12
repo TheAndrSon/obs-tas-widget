@@ -413,6 +413,11 @@ window.addEventListener('message', (event) => {
       };
     };
   };
+  if (data?.type === 'text-reset') {
+    label.style.translate = '';
+    value.style.translate = '';
+    return;
+  }
   if (data?.type === 'text-move') {
     setTextMoveMode(Boolean(data.enabled));
     return;

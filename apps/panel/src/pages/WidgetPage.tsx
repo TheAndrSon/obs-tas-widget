@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FlaskConical,
   History as HistoryIcon,
+  Layers,
   Link2,
   Minus,
   Move,
@@ -17,12 +18,17 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Save,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import {
   formatMoney,
   formatTimer,
+  type AuctionLotsState,
+  type AuctionRulesWidgetState,
+  type AuctionTimerWidgetState,
+  type DesignPreset,
   type GoalBarState,
   type PriceTagState,
   type PrizeBarState,
@@ -44,6 +50,7 @@ import {
   NumberInput,
   PageHead,
   PageLoader,
+  Select,
   StatusChip,
   TextArea,
   TextInput,
@@ -59,6 +66,9 @@ const LOGIC_GROUPS: Record<string, string[]> = {
   'prize-bar': ['donations', 'source', 'roulette', 'prize'],
   roulette: ['tasks', 'spin'],
   'auction-wheel': ['format', 'spin'],
+  'auction-lots': ['rows'],
+  'auction-timer': ['messages'],
+  'auction-rules': ['messages'],
   queue: ['roulette', 'queue'],
 };
 const DESIGN_GROUPS = ['appearance', 'wheel'];
@@ -107,6 +117,12 @@ export default function WidgetPage() {
     values: Record<string, unknown>;
     nonce: number;
   } | null>(null);
+  const [presets, setPresets] = useState<DesignPreset[]>([]);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [designDraft, setDesignDraft] = useState<Record<string, unknown> | null>(null);
+  const [presetOpen, setPresetOpen] = useState(false);
+  const [presetName, setPresetName] = useState('');
+  const [presetSaving, setPresetSaving] = useState(false);
   const [testName, setTestName] = useState('Тестер');
   const [testAmount, setTestAmount] = useState('100');
   const [testMessage, setTestMessage] = useState('');
@@ -124,6 +140,7 @@ export default function WidgetPage() {
       .widget(id)
       .then((widget) => {
         setDetail(widget);
+        setDesignDraft(widget.config);
         const positions = (widget.config.appearance as { textPositions?: Record<string, { x: number; y: number }> } | undefined)?.textPositions;
         textPositionsRef.current = positions ?? {};
         setTestAmount(String((widget.state as { price?: number } | null)?.price ?? 100));
@@ -197,6 +214,14 @@ export default function WidgetPage() {
   useEffect(() => {
     if (view !== 'design' && moveMode) setMoveMode(false);
   }, [view, moveMode]);
+
+  useEffect(() => {
+    if (!detail) return;
+    api
+      .presets(detail.type)
+      .then(setPresets)
+      .catch(() => undefined);
+  }, [detail?.type]);
 
   const run = async (action: string, payload: Record<string, unknown> = {}) => {
     setBusy(action);
@@ -293,6 +318,7 @@ export default function WidgetPage() {
   };
 
   const sendPreviewConfig = (config: Record<string, unknown>) => {
+    setDesignDraft(config);
     previewRef.current?.contentWindow?.postMessage({ type: 'preview-config', config }, '*');
   };
 
@@ -304,6 +330,56 @@ export default function WidgetPage() {
     const next = !moveMode;
     setMoveMode(next);
     previewRef.current?.contentWindow?.postMessage({ type: 'text-move', enabled: next }, '*');
+  };
+
+  const resetTextPlacement = () => {
+    textPositionsRef.current = {};
+    const values: Record<string, unknown> = { 'appearance.textPositions': {} };
+    if (detail?.type === 'donate-timer') {
+      values['appearance.priceX'] = 50;
+      values['appearance.priceY'] = 50;
+    }
+    setPreviewPatch((current) => ({
+      values,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+    previewRef.current?.contentWindow?.postMessage({ type: 'text-reset' }, '*');
+  };
+
+  const applyPreset = () => {
+    const preset = presets.find((item) => item.id === selectedPresetId);
+    if (!preset) return;
+    setPreviewPatch((current) => ({
+      values: { appearance: preset.config },
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+    toast(`Пресет «${preset.name}» применён к превью. Нажмите «Сохранить».`);
+  };
+
+  const openPresetSave = () => {
+    setPresetName('');
+    setPresetOpen(true);
+  };
+
+  const savePreset = async () => {
+    if (!detail) return;
+    const appearance = (designDraft?.appearance ?? detail.config.appearance) as DesignPreset['config'];
+    setPresetSaving(true);
+    try {
+      const preset = await api.createPreset(
+        presetName || `${detail.name} — пресет`,
+        detail.type,
+        appearance,
+      );
+      setPresets((current) => [preset, ...current]);
+      setPresetOpen(false);
+      setSelectedPresetId(preset.id);
+      toast('Пресет сохранён');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    } finally {
+      setPresetSaving(false);
+    }
   };
 
   const triggerPreviewDonation = () => {
@@ -380,6 +456,9 @@ export default function WidgetPage() {
   const roulette = detail.type === 'roulette' ? (detail.state as RouletteState | null) : null;
   const auctionWheel = detail.type === 'auction-wheel' ? (detail.state as RouletteState | null) : null;
   const queue = detail.type === 'queue' ? (detail.state as QueueState | null) : null;
+  const auctionLots = detail.type === 'auction-lots' ? (detail.state as AuctionLotsState | null) : null;
+  const auctionTimer = detail.type === 'auction-timer' ? (detail.state as AuctionTimerWidgetState | null) : null;
+  const auctionRules = detail.type === 'auction-rules' ? (detail.state as AuctionRulesWidgetState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
   let label = 'нет данных';
@@ -401,6 +480,15 @@ export default function WidgetPage() {
   } else if (queue) {
     tone = queue.items.length > 0 ? 'ok' : 'muted';
     label = `${queue.items.length} заданий`;
+  } else if (auctionLots) {
+    tone = auctionLots.lots.length > 0 ? 'ok' : 'muted';
+    label = `${auctionLots.lots.length} лотов`;
+  } else if (auctionTimer) {
+    tone = auctionTimer.finished ? 'danger' : auctionTimer.running ? 'ok' : 'warn';
+    label = auctionTimer.finished ? 'завершён' : auctionTimer.running ? 'идёт' : 'пауза';
+  } else if (auctionRules) {
+    tone = 'muted';
+    label = `${auctionRules.text.length} символов`;
   }
   const shutdown = detail.manifest.obs?.shutdownWhenNotVisible;
 
@@ -540,6 +628,41 @@ export default function WidgetPage() {
                 </div>
               </>
             ) : null}
+
+            {auctionLots ? (
+              <>
+                <div className="summary-timer">{auctionLots.lots.length}</div>
+                <div className="summary-price">{auctionLots.name}</div>
+                <div className="summary-meta">
+                  <span>Общий банк</span>
+                  <span>{formatMoney(auctionLots.total, 'RUB')}</span>
+                </div>
+              </>
+            ) : null}
+
+            {auctionTimer ? (
+              <>
+                <div className="summary-timer">{formatTimer(auctionTimer.remaining, 'hhmmss')}</div>
+                <div className="summary-price">
+                  {auctionTimer.finished ? auctionTimer.endedText : auctionTimer.label}
+                </div>
+                <div className="summary-meta">
+                  <span>Аукцион</span>
+                  <span>{auctionTimer.name}</span>
+                </div>
+              </>
+            ) : null}
+
+            {auctionRules ? (
+              <>
+                <div className="summary-timer">{auctionRules.text.length}</div>
+                <div className="summary-price">{auctionRules.title}</div>
+                <div className="summary-meta">
+                  <span>Формат</span>
+                  <span>{auctionRules.ordered ? 'С нумерацией' : 'Обычный текст'}</span>
+                </div>
+              </>
+            ) : null}
           </Card>
 
           {timer ? (
@@ -604,7 +727,13 @@ export default function WidgetPage() {
                           ? 'Задания и скорость прокрута'
                           : auctionWheel
                             ? 'Формат, скорость и результат'
-                            : 'Источник и заголовок'
+                            : detail.type === 'auction-lots'
+                              ? 'Прозрачность строк'
+                              : detail.type === 'auction-timer'
+                                ? 'Текст и завершение'
+                                : detail.type === 'auction-rules'
+                                  ? 'Заголовок'
+                                  : 'Источник и заголовок'
               }
               onClick={() => setView('logic')}
             />
@@ -719,6 +848,16 @@ export default function WidgetPage() {
                       {moveMode ? 'Готово' : 'Перемещение'}
                     </Button>
                   ) : null}
+                  {moveMode ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<RotateCcw size={14} />}
+                      onClick={resetTextPlacement}
+                    >
+                      Сбросить
+                    </Button>
+                  ) : null}
                   {timer ? (
                     <Button
                       size="sm"
@@ -767,6 +906,41 @@ export default function WidgetPage() {
                 Настройки дизайна заблокированы. Перетащите нужный текст на превью и нажмите «Готово».
               </div>
             ) : null}
+            <Card className="preset-toolbar">
+              <div className="preset-toolbar-row">
+                <Field label="Пресет оформления" htmlFor="widget-preset">
+                  <Select
+                    id="widget-preset"
+                    value={selectedPresetId}
+                    onChange={(event) => setSelectedPresetId(event.target.value)}
+                  >
+                    <option value="">Не выбран</option>
+                    {presets.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Layers size={14} />}
+                  disabled={!selectedPresetId}
+                  onClick={applyPreset}
+                >
+                  Применить
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Save size={14} />}
+                  onClick={openPresetSave}
+                >
+                  Сохранить как пресет
+                </Button>
+              </div>
+            </Card>
             <SettingsForm
               manifest={detail.manifest}
               config={detail.config}
@@ -925,6 +1099,31 @@ export default function WidgetPage() {
         </form>
       </Sheet>
 
+      <Sheet open={presetOpen} onClose={() => setPresetOpen(false)} title="Сохранить пресет">
+        <div className="preset-form">
+          <Field label="Название пресета" htmlFor="preset-save-name">
+            <TextInput
+              id="preset-save-name"
+              value={presetName}
+              maxLength={64}
+              placeholder={`${detail.name} — пресет`}
+              onChange={(event) => setPresetName(event.target.value)}
+            />
+          </Field>
+          <p className="muted">
+            Сохраняется текущее оформление из формы. Логика, данные и ссылки виджета не копируются.
+          </p>
+          <div className="sheet-actions">
+            <Button type="button" variant="ghost" onClick={() => setPresetOpen(false)}>
+              Отмена
+            </Button>
+            <Button type="button" variant="primary" loading={presetSaving} onClick={() => void savePreset()}>
+              Сохранить
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+
       <Sheet open={renameOpen} onClose={() => setRenameOpen(false)} title="Название виджета">
         <form className="test-form" onSubmit={saveName}>
           <Field label="Название" htmlFor="widget-name">
@@ -978,6 +1177,7 @@ export default function WidgetPage() {
             <TextArea
               id="test-message"
               rows={2}
+              maxLength={350}
               value={testMessage}
               onChange={(event) => setTestMessage(event.target.value)}
               placeholder="Необязательно"

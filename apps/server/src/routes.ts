@@ -6,6 +6,7 @@ import {
   getPath,
   type AppSettings,
   type AuctionState,
+  type DesignPreset,
   type DonationFilters,
   type WidgetManifest,
   type WidgetRecord,
@@ -535,6 +536,42 @@ export async function registerRoutes(app: FastifyInstance, deps: Deps): Promise<
   });
 
   app.get('/api/settings', async () => store.getSettings());
+
+  app.get('/api/presets', async (request: FastifyRequest) => {
+    const query = request.query as { type?: string };
+    return store.listPresets(query.type);
+  });
+
+  app.post('/api/presets', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = (request.body ?? {}) as {
+      name?: string;
+      widgetType?: string;
+      config?: Record<string, unknown>;
+    };
+    const widgetType = body.widgetType?.trim() ?? '';
+    if (!widgetType || !manifests.has(widgetType)) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Неизвестный тип виджета' } });
+    }
+    if (!body.config || typeof body.config !== 'object' || Array.isArray(body.config)) {
+      return reply.code(400).send({ ok: false, error: { code: 'VALIDATION', message: 'Некорректный пресет' } });
+    }
+    const preset = store.createPreset({
+      name: body.name ?? 'Пресет',
+      widgetType,
+      config: body.config as DesignPreset['config'],
+    });
+    await store.persist();
+    return reply.code(201).send(preset);
+  });
+
+  app.delete('/api/presets/:id', async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    if (!store.deletePreset(id)) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Пресет не найден' } });
+    }
+    await store.persist();
+    return { ok: true };
+  });
 
   app.patch('/api/settings', async (request: FastifyRequest) => {
     const body = (request.body ?? {}) as Partial<AppSettings>;

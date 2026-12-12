@@ -226,6 +226,7 @@ export default function Integrations() {
               <TextArea
                 id="test-text"
                 rows={2}
+                maxLength={350}
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
               />

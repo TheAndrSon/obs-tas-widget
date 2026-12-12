@@ -728,7 +728,7 @@ export default function AuctionPage() {
 
       {view === 'auction' ? (
         <div
-          className={`auction-work ${settings?.auction.backgroundImage ? 'has-bg' : ''}`}
+          className={`auction-work ${settings?.auction.backgroundImage ? 'has-bg' : ''} ${rulesOpen ? 'has-rules' : ''}`.trim()}
           style={{
             '--auction-background-image': settings?.auction.backgroundImage
               ? `url("${settings.auction.backgroundImage.replace(/"/g, '\\"')}")`
@@ -737,44 +737,15 @@ export default function AuctionPage() {
             '--auction-background-blur': `${settings?.auction.backgroundBlur ?? 18}px`,
           } as React.CSSProperties}
         >
-          <Card className="auction-lots-panel">
-            <div className="auction-toolbar">
-              <div>
-                <h2 className="card-title">Лоты</h2>
-              </div>
-              <div className="auction-toolbar-actions">
-                <Button
-                  size="sm"
-                  variant={rulesOpen ? 'secondary' : 'ghost'}
-                  icon={<ScrollText size={14} />}
-                  aria-expanded={rulesOpen}
-                  onClick={openRules}
-                >
-                  Правила
-                </Button>
-                <Button
-                  size="sm"
-                  variant={compactLots ? 'secondary' : 'ghost'}
-                  icon={<Rows3 size={14} />}
-                  aria-pressed={compactLots}
-                  onClick={() => setCompactLots((value) => !value)}
-                >
-                  Компактно
-                </Button>
-                <Button size="sm" variant="ghost" icon={<Plus size={14} />} loading={busy === 'add-lot'} onClick={() => void addEmptyLot()}>
-                  Лот
-                </Button>
-              </div>
-            </div>
-
-            {rulesOpen ? (
+          {rulesOpen ? (
+            <Card className="auction-rules-panel">
               <section className="auction-rules" aria-label="Правила аукциона">
                 <div className="auction-rules-head">
                   <strong>Правила аукциона</strong>
                   <span>{rulesText.length} / 8000</span>
                 </div>
                 <TextArea
-                  rows={5}
+                  rows={7}
                   value={rulesText}
                   maxLength={8000}
                   placeholder="Напишите правила аукциона. Можно включить нумерацию."
@@ -820,7 +791,38 @@ export default function AuctionPage() {
                   </div>
                 ) : null}
               </section>
-            ) : null}
+            </Card>
+          ) : null}
+
+          <Card className="auction-lots-panel">
+            <div className="auction-toolbar">
+              <div>
+                <h2 className="card-title">Лоты</h2>
+              </div>
+              <div className="auction-toolbar-actions">
+                <Button
+                  size="sm"
+                  variant={rulesOpen ? 'secondary' : 'ghost'}
+                  icon={<ScrollText size={14} />}
+                  aria-expanded={rulesOpen}
+                  onClick={openRules}
+                >
+                  Правила
+                </Button>
+                <Button
+                  size="sm"
+                  variant={compactLots ? 'secondary' : 'ghost'}
+                  icon={<Rows3 size={14} />}
+                  aria-pressed={compactLots}
+                  onClick={() => setCompactLots((value) => !value)}
+                >
+                  Компактно
+                </Button>
+                <Button size="sm" variant="ghost" icon={<Plus size={14} />} loading={busy === 'add-lot'} onClick={() => void addEmptyLot()}>
+                  Лот
+                </Button>
+              </div>
+            </div>
 
             {auction && auction.lots.length === 0 ? (
               <EmptyState
@@ -882,9 +884,15 @@ export default function AuctionPage() {
                       key={`${lot.id}:${lot.total}`}
                       className="lot-sum-input"
                       inputMode="decimal"
+                      maxLength={14}
                       defaultValue={formatAmount(lot.total, Number.isInteger(lot.total) ? 0 : 2)}
                       onFocus={(event) => {
                         event.currentTarget.value = '';
+                      }}
+                      onInput={(event) => {
+                        const input = event.currentTarget;
+                        const cleaned = input.value.replace(/[^\d.,]/g, '');
+                        if (input.value !== cleaned) input.value = cleaned;
                       }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter') event.currentTarget.blur();

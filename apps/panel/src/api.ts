@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AuctionHistoryEntry,
   AuctionState,
+  DesignPreset,
   Donation,
   DonationStats,
   QueueItem,
@@ -121,8 +122,7 @@ export const api = {
     request<SystemEvent[]>(`/api/history/system?limit=${limit}`),
   historyStats: (params: URLSearchParams) =>
     request<DonationStats>(`/api/history/stats?${params.toString()}`),
-  media: () => request<MediaAsset[]>('/api/media'),
-  uploadMedia: (name: string, mimeType: string, dataBase64: string) =>
+  media: () => request<MediaAsset[]>('/api/media'),  uploadMedia: (name: string, mimeType: string, dataBase64: string) =>
     request<MediaAsset>('/api/media', {
       method: 'POST',
       body: JSON.stringify({ name, mimeType, dataBase64 }),
@@ -218,6 +218,15 @@ export const api = {
     request<AuctionState>(`/api/auction/lots/${lotId}/donations/${donationId}`, {
       method: 'DELETE',
     }),
+  presets: (type?: string) =>
+    request<DesignPreset[]>(`/api/presets${type ? `?type=${encodeURIComponent(type)}` : ''}`),
+  createPreset: (name: string, widgetType: string, config: DesignPreset['config']) =>
+    request<DesignPreset>('/api/presets', {
+      method: 'POST',
+      body: JSON.stringify({ name, widgetType, config }),
+    }),
+  deletePreset: (id: string) =>
+    request<{ ok: boolean }>(`/api/presets/${id}`, { method: 'DELETE' }),
   settings: () => request<AppSettings>('/api/settings'),
   updateSettings: (patch: Partial<AppSettings>) =>
     request<AppSettings>('/api/settings', {

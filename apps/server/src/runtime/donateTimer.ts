@@ -339,7 +339,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
       amount: Math.round(amount * 100) / 100,
       currency,
       amountBase,
-      message: (input.message ?? '').trim().slice(0, 240),
+      message: (input.message ?? '').trim().slice(0, 350),
       pricePerMinute: price,
       secondsAwarded: seconds,
       counted: true,

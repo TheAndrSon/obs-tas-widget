@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Gavel, Gamepad2, History, LayoutDashboard, LayoutGrid, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plug, Settings, Sun } from 'lucide-react';
+import { Gavel, Gamepad2, History, Layers, LayoutDashboard, LayoutGrid, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plug, Settings, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '../theme';
 import { IconButton } from './ui';
@@ -58,6 +58,13 @@ export function Shell() {
           >
             <LayoutGrid size={18} />
             <span>Виджеты</span>
+          </NavLink>
+          <NavLink
+            to="/presets"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Layers size={18} />
+            <span>Пресеты</span>
           </NavLink>
           <NavLink
             to="/history"
@@ -144,6 +151,13 @@ export function Shell() {
         >
           <LayoutGrid size={22} />
           <span>Виджеты</span>
+        </NavLink>
+        <NavLink
+          to="/presets"
+          className={({ isActive }) => `mobile-link ${isActive ? 'active' : ''}`}
+        >
+          <Layers size={22} />
+          <span>Пресеты</span>
         </NavLink>
         <NavLink
           to="/history"

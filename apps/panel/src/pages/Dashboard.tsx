@@ -4,6 +4,9 @@ import { ArrowRight, LayoutGrid, Plus } from 'lucide-react';
 import {
   formatMoney,
   formatTimer,
+  type AuctionLotsState,
+  type AuctionRulesWidgetState,
+  type AuctionTimerWidgetState,
   type GoalBarState,
   type PriceTagState,
   type PrizeBarState,
@@ -22,6 +25,9 @@ const TYPE_LABEL: Record<string, string> = {
   'prize-bar': 'Призовая полоска',
   roulette: 'Призовая рулетка',
   'auction-wheel': 'Колесо удачи',
+  'auction-lots': 'Лоты аукциона',
+  'auction-timer': 'Таймер аукциона',
+  'auction-rules': 'Правила аукциона',
   queue: 'Очередь заданий',
 };
 
@@ -159,6 +165,9 @@ function WidgetCard({
       ? (widget.state as RouletteState | null)
       : null;
   const queue = widget.type === 'queue' ? (widget.state as QueueState | null) : null;
+  const auctionLots = widget.type === 'auction-lots' ? (widget.state as AuctionLotsState | null) : null;
+  const auctionTimer = widget.type === 'auction-timer' ? (widget.state as AuctionTimerWidgetState | null) : null;
+  const auctionRules = widget.type === 'auction-rules' ? (widget.state as AuctionRulesWidgetState | null) : null;
 
   let tone: 'ok' | 'warn' | 'muted' | 'danger' = 'muted';
   let label = 'нет данных';
@@ -181,6 +190,15 @@ function WidgetCard({
   } else if (queue) {
     tone = queue.items.length > 0 ? 'ok' : 'muted';
     label = `${queue.items.length} заданий`;
+  } else if (auctionLots) {
+    tone = auctionLots.lots.length > 0 ? 'ok' : 'muted';
+    label = `${auctionLots.lots.length} лотов`;
+  } else if (auctionTimer) {
+    tone = auctionTimer.finished ? 'danger' : auctionTimer.running ? 'ok' : 'warn';
+    label = auctionTimer.finished ? 'завершён' : auctionTimer.running ? 'идёт' : 'пауза';
+  } else if (auctionRules) {
+    tone = 'muted';
+    label = `${auctionRules.text.length} символов`;
   }
 
   return (
@@ -277,6 +295,36 @@ function WidgetCard({
             <div className="widget-meta">
               <span>{queue.title}</span>
               <span>{queue.items[0]?.text ?? 'пусто'}</span>
+            </div>
+          </>
+        ) : null}
+
+        {auctionLots ? (
+          <>
+            <div className="widget-timer">{auctionLots.lots.length}</div>
+            <div className="widget-meta">
+              <span>{auctionLots.name}</span>
+              <span>{formatMoney(auctionLots.total, 'RUB')}</span>
+            </div>
+          </>
+        ) : null}
+
+        {auctionTimer ? (
+          <>
+            <div className="widget-timer">{formatTimer(auctionTimer.remaining, 'hhmmss')}</div>
+            <div className="widget-meta">
+              <span>{auctionTimer.name}</span>
+              <span>{auctionTimer.finished ? auctionTimer.endedText : auctionTimer.label}</span>
+            </div>
+          </>
+        ) : null}
+
+        {auctionRules ? (
+          <>
+            <div className="widget-timer widget-timer-goal">{auctionRules.text.length}</div>
+            <div className="widget-meta">
+              <span>{auctionRules.title}</span>
+              <span>{auctionRules.text.slice(0, 48) || 'пусто'}</span>
             </div>
           </>
         ) : null}

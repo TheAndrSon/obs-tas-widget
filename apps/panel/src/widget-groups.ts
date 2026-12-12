@@ -21,8 +21,8 @@ export const WIDGET_GROUPS: WidgetGroup[] = [
   {
     id: 'auction',
     title: 'Аукцион',
-    description: 'Колесо удачи работает с лотами и донатами текущего аукциона.',
-    types: ['auction-wheel'],
+    description: 'Колесо, лоты, таймер и правила текущего аукциона.',
+    types: ['auction-wheel', 'auction-lots', 'auction-timer', 'auction-rules'],
   },
   {
     id: 'media',

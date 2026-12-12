@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import Catalog from './pages/Catalog';
+import Presets from './pages/Presets';
 import Dashboard from './pages/Dashboard';
 import AuctionPage from './pages/Auction';
 import SlovotronPage from './pages/Slovotron';
@@ -15,6 +16,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route index element={<Dashboard />} />
         <Route path="widgets" element={<Catalog />} />
+        <Route path="presets" element={<Presets />} />
         <Route path="widgets/:id" element={<WidgetPage />} />
         <Route path="integrations" element={<Integrations />} />
         <Route path="auction" element={<AuctionPage />} />

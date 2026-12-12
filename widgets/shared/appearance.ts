@@ -1,8 +1,8 @@
 import { designPreview } from './design';
 import { applyPanelLayers } from './effects';
 
-export type MaterialKind = 'none' | 'glass' | 'solid' | 'gradient' | 'frosted' | 'neon' | 'metal';
-export type BorderEffect = 'solid' | 'neon' | 'flicker' | 'pulse' | 'halo' | 'shimmer';
+export type MaterialKind = 'none' | 'glass' | 'stripes' | 'dots';
+export type BorderEffect = 'solid' | 'neon' | 'pulse';
 export type ParticleEffectType = 'none' | 'snow' | 'rise' | 'fall' | 'sparkle' | 'bubbles' | 'confetti';
 export type ParticleDirection = 'auto' | 'left' | 'right' | 'up' | 'down';
 export type ParticleSettings = {
@@ -73,6 +73,8 @@ export type PanelAppearance = {
   borderStyle?: BorderEffect;
   borderFlicker?: boolean;
   borderInterval?: number;
+  borderGlow?: number;
+  borderGlowColor?: string;
   shadow?: boolean;
   shadowStrength?: number;
   contentTransparency?: number;
@@ -103,43 +105,39 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-let flickerTimer: number | null = null;
-let flickerEnabled = false;
-let flickerInterval = 6;
+let pulseTimer: number | null = null;
+let pulseEnabled = false;
+let pulseInterval = 6;
 
-function scheduleNeonFlicker(): void {
-  if (!flickerEnabled || flickerTimer !== null) return;
+function schedulePulse(): void {
+  if (!pulseEnabled || pulseTimer !== null) return;
   const delay = designPreview
     ? 5000 + Math.random() * 5000
-    : Math.max(3, flickerInterval) * 60_000 * (0.7 + Math.random() * 0.6);
-  flickerTimer = window.setTimeout(() => {
-    flickerTimer = null;
-    document.body.classList.add('glow-flicker');
+    : Math.max(3, pulseInterval) * 60_000 * (0.7 + Math.random() * 0.6);
+  pulseTimer = window.setTimeout(() => {
+    pulseTimer = null;
+    document.body.classList.add('glow-pulse');
     window.setTimeout(() => {
-      document.body.classList.remove('glow-flicker');
-      scheduleNeonFlicker();
+      document.body.classList.remove('glow-pulse');
+      schedulePulse();
     }, 1800);
   }, delay);
 }
 
-function setFlicker(enabled: boolean, interval: number): void {
-  flickerInterval = interval;
-  if (enabled === flickerEnabled) {
-    if (enabled) scheduleNeonFlicker();
+function setPulse(enabled: boolean, interval: number): void {
+  pulseInterval = interval;
+  if (enabled === pulseEnabled) {
+    if (enabled) schedulePulse();
     return;
   }
-  flickerEnabled = enabled;
+  pulseEnabled = enabled;
   if (!enabled) {
-    if (flickerTimer !== null) window.clearTimeout(flickerTimer);
-    flickerTimer = null;
-    document.body.classList.remove('glow-flicker');
+    if (pulseTimer !== null) window.clearTimeout(pulseTimer);
+    pulseTimer = null;
+    document.body.classList.remove('glow-pulse');
     return;
   }
-  scheduleNeonFlicker();
-}
-
-function setBodyEffect(name: string, enabled: boolean): void {
-  document.body.classList.toggle(name, enabled);
+  schedulePulse();
 }
 
 function materialBackground(
@@ -153,28 +151,16 @@ function materialBackground(
   if (material === 'none') {
     return { background: 'transparent', blur: 0 };
   }
-  if (material === 'solid') {
-    return { background: tint, blur: 0 };
-  }
-  if (material === 'gradient') {
-    return { background: `linear-gradient(135deg, ${tint}, ${gradientTo})`, blur: 0 };
-  }
-  if (material === 'metal') {
+  if (material === 'stripes') {
     return {
-      background: `linear-gradient(135deg, color-mix(in srgb, ${tint} 72%, white), color-mix(in srgb, ${gradientTo} 76%, black))`,
+      background: `repeating-linear-gradient(45deg, rgba(255,255,255,0.10) 0 2px, transparent 2px 10px), color-mix(in srgb, ${tint} 72%, transparent)`,
       blur: 0,
     };
   }
-  if (material === 'frosted') {
+  if (material === 'dots') {
     return {
-      background: `color-mix(in srgb, ${tinted ? tint : '#ffffff'} ${Math.round((0.32 + glass * 0.42) * 100)}%, transparent)`,
-      blur: 42,
-    };
-  }
-  if (material === 'neon') {
-    return {
-      background: `color-mix(in srgb, ${tinted ? tint : '#17121F'} 78%, transparent)`,
-      blur: 18,
+      background: `radial-gradient(circle, rgba(255,255,255,0.16) 1.2px, transparent 1.4px) 0 0 / 14px 14px, color-mix(in srgb, ${tint} 72%, transparent)`,
+      blur: 0,
     };
   }
   return {
@@ -221,9 +207,8 @@ export function applyPanelAppearance(
   root.setProperty('--panel-border-color', 'transparent');
   root.setProperty('--panel-outline-width', `${borderWidth}px`);
   root.setProperty('--panel-outline-color', borderColor);
-  root.setProperty('--panel-shimmer-color', accent);
   root.setProperty('--panel-glow-alpha', '1');
-  root.setProperty('--panel-glow-color', borderColor);
+  root.setProperty('--panel-glow-color', safeColor(appearance.borderGlowColor, borderColor));
 
   if (defaults.radius !== undefined || appearance.radius !== undefined) {
     root.setProperty('--panel-radius', `${Math.max(0, appearance.radius ?? defaults.radius ?? 0)}px`);
@@ -248,16 +233,11 @@ export function applyPanelAppearance(
     layers.push(`0 18px 52px rgba(0, 0, 0, ${(0.18 + shadowStrength * 0.42).toFixed(2)})`);
   }
   if (glowing) {
+    const glow = clamp(appearance.borderGlow ?? 36, 0, 120);
     layers.push(
-      `0 0 5px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 100%), transparent)`,
-      `0 0 16px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 80%), transparent)`,
-      `0 0 36px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 55%), transparent)`,
-    );
-  }
-  if (material === 'neon') {
-    layers.push(
-      `0 0 24px color-mix(in srgb, ${accent} 38%, transparent)`,
-      `0 0 60px color-mix(in srgb, ${accent} 18%, transparent)`,
+      `0 0 ${Math.max(1, glow * 0.14).toFixed(0)}px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 100%), transparent)`,
+      `0 0 ${Math.max(2, glow * 0.45).toFixed(0)}px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 80%), transparent)`,
+      `0 0 ${Math.max(2, glow).toFixed(0)}px color-mix(in srgb, var(--panel-glow-color) calc(var(--panel-glow-alpha) * 55%), transparent)`,
     );
   }
   root.setProperty('--panel-box-shadow', layers.length ? layers.join(', ') : 'none');
@@ -329,11 +309,7 @@ export function applyPanelAppearance(
     );
   }
 
-  setFlicker(effect === 'flicker', appearance.borderInterval ?? 6);
-  setBodyEffect('glow-pulse', effect === 'pulse');
-  setBodyEffect('glow-halo', effect === 'halo');
-  setBodyEffect('glow-shimmer', effect === 'shimmer');
-  setBodyEffect('glow-neon', effect === 'neon' || effect === 'flicker');
+  setPulse(effect === 'pulse', appearance.borderInterval ?? 6);
 
   applyPanelLayers(appearance);
 }

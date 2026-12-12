@@ -94,41 +94,7 @@ let baseRemaining = 0;
 let baseTimestamp = performance.now();
 let running = false;
 let priceDragging = false;
-let priceFlickerTimer: number | null = null;
-let priceFlickerEnabled = false;
-let priceFlickerInterval = 6;
 let lastTimerText = '';
-
-function setPriceFlicker(enabled: boolean, interval: number): void {
-  priceFlickerInterval = interval;
-  if (enabled === priceFlickerEnabled) {
-    if (enabled && priceFlickerTimer === null) schedulePriceFlicker();
-    return;
-  }
-  priceFlickerEnabled = enabled;
-  if (!enabled) {
-    if (priceFlickerTimer !== null) window.clearTimeout(priceFlickerTimer);
-    priceFlickerTimer = null;
-    priceEl.classList.remove('price-flicker');
-    return;
-  }
-  schedulePriceFlicker();
-}
-
-function schedulePriceFlicker(): void {
-  if (!priceFlickerEnabled || priceFlickerTimer !== null) return;
-  const delay = designMode
-    ? 5000 + Math.random() * 5000
-    : Math.max(3, priceFlickerInterval) * 60_000 * (0.7 + Math.random() * 0.6);
-  priceFlickerTimer = window.setTimeout(() => {
-    priceFlickerTimer = null;
-    priceEl.classList.add('price-flicker');
-    window.setTimeout(() => {
-      priceEl.classList.remove('price-flicker');
-      schedulePriceFlicker();
-    }, 1800);
-  }, delay);
-}
 
 function updateTimerText(value: number): void {
   const text = formatTimer(value, state?.timeFormat ?? 'hhmmss');
@@ -226,17 +192,7 @@ function applyState(next: WidgetState): void {
     root.setProperty('--price-x', String(next.priceX ?? 50));
     root.setProperty('--price-y', String(next.priceY ?? 50));
   }
-  root.setProperty('--price-alpha', String(next.priceOpacity ?? 0.35));
-  root.setProperty('--price-tint', next.priceTint ?? '#17121F');
   root.setProperty('--caption-size', `${next.captionSize ?? 15}px`);
-  const border = next.appearance?.priceBorderEffect ?? 'solid';
-  root.setProperty('--price-outline-width', `${next.appearance?.priceBorderWidth ?? 1}px`);
-  root.setProperty(
-    '--price-outline-color',
-    next.appearance?.priceBorderColor ?? 'rgba(255,255,255,0.28)',
-  );
-  priceEl.dataset.effect = border;
-  setPriceFlicker(border === 'flicker', next.appearance?.priceBorderInterval ?? 6);
   root.setProperty('--event-speed', `${next.donationSpeed ?? 320}ms`);
 
   priceValue.textContent = formatAmount(next.price);
@@ -253,7 +209,6 @@ function applyState(next: WidgetState): void {
 
   panel.classList.toggle('no-bg', !next.panelBackground);
   panel.classList.toggle('no-image', !next.appearance.backgroundImage?.trim());
-  priceEl.classList.toggle('no-bg', !next.priceBackground);
 
   endedEl.textContent = next.endedMessage;
   captionEl.textContent = next.caption;
@@ -496,6 +451,11 @@ function applyPreviewConfig(config: Record<string, unknown>): void {
 
 window.addEventListener('message', (event) => {
   const data = event.data as { type?: string; config?: Record<string, unknown>; payload?: DonationPayload };
+  if (data?.type === 'text-reset') {
+    captionEl.style.translate = '';
+    timerEl.style.translate = '';
+    return;
+  }
   if (data?.type === 'text-move') {
     setTextMoveMode(Boolean((data as { enabled?: boolean }).enabled));
     return;

@@ -1,0 +1,23 @@
+{
+  "id": "auction-timer",
+  "name": "Таймер аукциона",
+  "description": "Время до конца текущего аукциона с настройками дизайна как у остальных виджетов.",
+  "version": 1,
+  "size": { "w": 640, "h": 220 },
+  "settings": [
+    {
+      "key": "messages.label",
+      "type": "text",
+      "label": "Текст над таймером",
+      "default": "До конца аукциона"
+    },
+    {
+      "key": "messages.ended",
+      "type": "text",
+      "label": "Текст после завершения",
+      "default": "Аукцион завершён"
+    }
+  ],
+  "actions": ["refresh"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

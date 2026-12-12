@@ -9,6 +9,7 @@ import type {
   AuctionLotStatus,
   AuctionState,
   AuctionWinner,
+  DesignPreset,
   Donation,
   DonationFilters,
   DonationStats,
@@ -47,6 +48,7 @@ type Database = {
     updatedAt: string;
   };
   auctionHistory: AuctionHistoryEntry[];
+  presets: DesignPreset[];
   settings: AppSettings;
   events: StoredEvent[];
 };
@@ -114,6 +116,7 @@ function defaultDb(): Database {
     queue: [],
     auction: defaultAuction(),
     auctionHistory: [],
+    presets: [],
     settings: defaultSettings(),
     events: [],
   };
@@ -180,6 +183,7 @@ export class JsonStore {
       db.queue ??= [];
       db.auction ??= defaultAuction();
       db.auctionHistory ??= [];
+      db.presets ??= [];
       db.auction.lots ??= [];
       db.auction.contributions ??= [];
       db.auction.name ??= 'Аукцион';
@@ -902,6 +906,34 @@ export class JsonStore {
 
   listAuctionHistory(): AuctionHistoryEntry[] {
     return this.db.auctionHistory.map((entry) => structuredClone(entry));
+  }
+
+  listPresets(widgetType?: string): DesignPreset[] {
+    const items = widgetType
+      ? this.db.presets.filter((preset) => preset.widgetType === widgetType)
+      : this.db.presets;
+    return items.map((preset) => structuredClone(preset));
+  }
+
+  createPreset(input: { name: string; widgetType: string; config: DesignPreset['config'] }): DesignPreset {
+    const preset: DesignPreset = {
+      id: randomUUID(),
+      name: input.name.trim().slice(0, 64) || 'Пресет',
+      widgetType: input.widgetType,
+      config: structuredClone(input.config),
+      createdAt: new Date().toISOString(),
+    };
+    this.db.presets.unshift(preset);
+    this.saveSoon();
+    return structuredClone(preset);
+  }
+
+  deletePreset(id: string): boolean {
+    const before = this.db.presets.length;
+    this.db.presets = this.db.presets.filter((preset) => preset.id !== id);
+    const removed = this.db.presets.length !== before;
+    if (removed) this.saveSoon();
+    return removed;
   }
 
   deleteAuctionHistory(id: string): boolean {

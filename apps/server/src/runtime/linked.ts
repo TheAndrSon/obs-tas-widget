@@ -18,23 +18,18 @@ export function readAppearance(config: Record<string, unknown>): WidgetAppearanc
   };
   const borderStyleRaw = string('appearance.borderStyle', 'solid');
   const borderStyle: WidgetAppearance['borderStyle'] =
-    borderStyleRaw === 'neon' ||
-    borderStyleRaw === 'flicker' ||
-    borderStyleRaw === 'pulse' ||
-    borderStyleRaw === 'halo' ||
-    borderStyleRaw === 'shimmer'
+    borderStyleRaw === 'neon' || borderStyleRaw === 'pulse'
       ? borderStyleRaw
-      : bool('appearance.borderFlicker', false)
-        ? 'flicker'
-        : 'solid';
+      : borderStyleRaw === 'flicker'
+        ? 'pulse'
+        : borderStyleRaw === 'halo' || borderStyleRaw === 'shimmer'
+          ? 'neon'
+          : bool('appearance.borderFlicker', false)
+            ? 'pulse'
+            : 'solid';
   const materialRaw = string('appearance.material', 'none');
   const material: NonNullable<WidgetAppearance['material']> =
-    materialRaw === 'glass' ||
-    materialRaw === 'solid' ||
-    materialRaw === 'gradient' ||
-    materialRaw === 'frosted' ||
-    materialRaw === 'neon' ||
-    materialRaw === 'metal'
+    materialRaw === 'glass' || materialRaw === 'stripes' || materialRaw === 'dots'
       ? materialRaw
       : 'none';
 
@@ -92,6 +87,8 @@ export function readAppearance(config: Record<string, unknown>): WidgetAppearanc
     borderStyle,
     borderFlicker: bool('appearance.borderFlicker', false),
     borderInterval: number('appearance.borderInterval', 6),
+    borderGlow: number('appearance.borderGlow', 36),
+    borderGlowColor: string('appearance.borderGlowColor', '#FFFFFF'),
     shadow: bool('appearance.shadow', false),
     shadowStrength: number('appearance.shadowStrength', 0.45),
     contentTransparency: number('appearance.contentTransparency', 0),
@@ -157,9 +154,7 @@ export function readAppearance(config: Record<string, unknown>): WidgetAppearanc
     priceBorderColor: string('appearance.priceBorderColor', '#FFFFFF'),
     priceBorderEffect: (() => {
       const raw = string('appearance.priceBorderEffect', 'solid');
-      return raw === 'neon' || raw === 'flicker' || raw === 'pulse' || raw === 'halo' || raw === 'shimmer'
-        ? (raw as WidgetAppearance['priceBorderEffect'])
-        : 'solid';
+      return raw === 'neon' || raw === 'pulse' ? (raw as WidgetAppearance['priceBorderEffect']) : 'solid';
     })(),
     priceBorderInterval: number('appearance.priceBorderInterval', 6),
   };

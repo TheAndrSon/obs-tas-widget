@@ -247,9 +247,32 @@ export function NumberInput({
     let next = Number.isFinite(parsed) ? parsed : (min ?? 0);
     if (typeof min === 'number') next = Math.max(min, next);
     if (typeof max === 'number') next = Math.min(max, next);
+    const step = Number(rest.step);
+    if (Number.isFinite(step) && step > 0) {
+      next = Math.round(next / step) * step;
+      next = Math.round(next * 1e6) / 1e6;
+      if (typeof min === 'number') next = Math.max(min, next);
+      if (typeof max === 'number') next = Math.min(max, next);
+    }
     setDraft(String(next));
     onChange(next);
     onCommit?.(next);
+  };
+
+  const sanitize = (raw: string): string => {
+    let value = raw.replace(/[^\d.,-]/g, '');
+    if (typeof min === 'number' && min >= 0) {
+      value = value.replace(/-/g, '');
+    } else {
+      value = value.replace(/(?!^)-/g, '');
+    }
+    const separator = value.search(/[.,]/);
+    if (separator !== -1) {
+      value =
+        value.slice(0, separator + 1) +
+        value.slice(separator + 1).replace(/[.,]/g, '');
+    }
+    return value.slice(0, 14);
   };
 
   return (
@@ -257,6 +280,7 @@ export function NumberInput({
       {...rest}
       type="text"
       inputMode="decimal"
+      maxLength={14}
       className={`input ${className}`.trim()}
       value={focused ? draft : String(value)}
       onFocus={(event) => {
@@ -265,9 +289,9 @@ export function NumberInput({
         event.currentTarget.select();
       }}
       onChange={(event) => {
-        const raw = event.target.value;
+        const raw = sanitize(event.target.value);
         setDraft(raw);
-        if (raw.trim() !== '') {
+        if (raw.trim() !== '' && raw !== '-' && raw !== '.' && raw !== ',') {
           const parsed = Number(raw.replace(',', '.'));
           if (Number.isFinite(parsed)) onChange(parsed);
         }

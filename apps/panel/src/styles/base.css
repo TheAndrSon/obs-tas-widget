@@ -767,6 +767,96 @@ textarea {
   gap: 16px;
 }
 
+.presets-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.presets-toolbar .field {
+  min-width: 260px;
+}
+
+.presets-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--outline);
+}
+
+.presets-heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.presets-heading p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.preset-card {
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.preset-swatch {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.preset-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+}
+
+.preset-body strong {
+  font-size: 14px;
+}
+
+.preset-body span {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.preset-body .btn {
+  margin-top: 4px;
+}
+
+.preset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.preset-toolbar-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.preset-toolbar-row .field {
+  flex: 1 1 220px;
+}
+
 .dashboard-groups {
   display: flex;
   flex-direction: column;
@@ -3003,6 +3093,27 @@ input[type='number'] {
   grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
   gap: 20px;
   align-items: start;
+}
+
+.auction-work.has-rules {
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr) minmax(330px, 370px);
+}
+
+.auction-rules-panel .auction-rules {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 1280px) {
+  .auction-work.has-rules {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
+  }
+
+  .auction-rules-panel {
+    grid-column: 1 / -1;
+  }
 }
 
 .auction-work.has-bg::before {

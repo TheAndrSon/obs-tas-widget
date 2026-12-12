@@ -1,0 +1,21 @@
+{
+  "id": "auction-lots",
+  "name": "Лоты аукциона",
+  "description": "Список лотов текущего аукциона: название, сумма, процент. Обновляется сразу при изменениях на вкладке аукциона.",
+  "version": 1,
+  "size": { "w": 640, "h": 420 },
+  "settings": [
+    {
+      "key": "rows.opacity",
+      "type": "range",
+      "label": "Прозрачность фона строк",
+      "default": 0.65,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "help": "0 — строки полностью прозрачные, остаётся только текст."
+    }
+  ],
+  "actions": ["refresh"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "auction-rules",
+  "name": "Правила аукциона",
+  "description": "Текст правил аукциона из вкладки «Аукцион» с настройками дизайна.",
+  "version": 1,
+  "size": { "w": 640, "h": 520 },
+  "settings": [
+    {
+      "key": "messages.title",
+      "type": "text",
+      "label": "Заголовок",
+      "default": "Правила аукциона"
+    }
+  ],
+  "actions": ["refresh"],
+  "obs": { "shutdownWhenNotVisible": false, "refreshOnScene": false }
+}

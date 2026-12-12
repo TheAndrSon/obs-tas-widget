@@ -27,6 +27,7 @@ const GROUP_TITLES: Record<string, string> = {
   spin: 'Прокрут',
   tasks: 'Задания',
   queue: 'Очередь',
+  rows: 'Строки лотов',
   appearance: 'Оформление',
   messages: 'Сообщения',
   sources: 'Источники',
@@ -47,6 +48,7 @@ const GROUP_ORDER = [
   'spin',
   'tasks',
   'queue',
+  'rows',
   'appearance',
   'messages',
   'sources',
@@ -91,6 +93,8 @@ const APPEARANCE_SECTIONS: AppearanceSection[] = [
       'appearance.borderColor',
       'appearance.borderStyle',
       'appearance.borderInterval',
+      'appearance.borderGlow',
+      'appearance.borderGlowColor',
     ],
   },
   { title: 'Цвета и прозрачность', keys: ['appearance.accent', 'appearance.text', 'appearance.contentTransparency'] },
@@ -113,16 +117,7 @@ const APPEARANCE_SECTIONS: AppearanceSection[] = [
   },
   {
     title: 'Цена за минуту',
-    keys: [
-      'appearance.showPrice',
-      'appearance.priceBackground',
-      'appearance.priceOpacity',
-      'appearance.priceTint',
-      'appearance.priceBorderWidth',
-      'appearance.priceBorderColor',
-      'appearance.priceBorderEffect',
-      'appearance.priceBorderInterval',
-    ],
+    keys: ['appearance.showPrice'],
   },
   { title: 'Текст таймера', prefixes: ['appearance.timerText.'] },
   { title: 'Изображение награды', keys: ['appearance.imageUrl'] },
@@ -230,18 +225,20 @@ export function SettingsForm({
     const particles = String(getPath(draft, 'appearance.particles.type') ?? 'none');
     const particlePalette = String(getPath(draft, 'appearance.particles.palette') ?? 'custom');
     const barFill = String(getPath(draft, 'appearance.bar.fill') ?? 'gradient');
-    const showPrice = Boolean(getPath(draft, 'appearance.showPrice'));
     const showVideo = Boolean(getPath(draft, 'appearance.backgroundVideo'));
 
     if (field.key === 'appearance.opaque' || field.key === 'appearance.gradient') return false;
     if (field.key === 'appearance.glass') {
-      return ['glass', 'frosted', 'neon'].includes(material);
+      return material === 'glass';
     }
-    if (field.key === 'appearance.tinted' || field.key === 'appearance.tint') {
+    if (field.key === 'appearance.tinted') {
+      return material === 'glass';
+    }
+    if (field.key === 'appearance.tint') {
       return material !== 'none';
     }
     if (field.key === 'appearance.gradientTo') {
-      return ['gradient', 'metal', 'neon'].includes(material);
+      return false;
     }
     if (
       field.key === 'appearance.backgroundImageEnabled' ||
@@ -262,7 +259,10 @@ export function SettingsForm({
       return showVideo;
     }
     if (field.key === 'appearance.borderInterval') {
-      return borderStyle === 'flicker';
+      return borderStyle === 'pulse';
+    }
+    if (field.key === 'appearance.borderGlow' || field.key === 'appearance.borderGlowColor') {
+      return borderStyle !== 'solid';
     }
     if (
       field.key === 'appearance.textShadowColor' ||
@@ -309,10 +309,7 @@ export function SettingsForm({
       field.key === 'appearance.priceBorderEffect' ||
       field.key === 'appearance.priceBorderInterval'
     ) {
-      if (field.key === 'appearance.priceBorderInterval') {
-        return showPrice && getPath(draft, 'appearance.priceBorderEffect') === 'flicker';
-      }
-      return showPrice;
+      return false;
     }
     return true;
   };

@@ -1,0 +1,86 @@
+:root {
+  --accent: #a78bfa;
+  --text: #f2ede7;
+  --glass-alpha: 0.55;
+  --glass-blur: 20px;
+  --glass-tint: #17121f;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font, 'Manrope', 'Inter', 'Segoe UI', system-ui, sans-serif);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.preview-scene {
+  background: radial-gradient(circle at 30% 20%, #3b2a5a 0%, #0d0a12 55%, #07060a 100%);
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 640px;
+  height: 220px;
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+  transform-origin: center center;
+  display: grid;
+  place-items: center;
+}
+
+.glass {
+  background: var(--panel-bg, color-mix(in srgb, var(--glass-tint) calc(var(--glass-alpha) * 100%), transparent));
+  border-radius: var(--panel-radius, 32px);
+  box-shadow: var(--panel-box-shadow, none);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+.timer-card {
+  width: 600px;
+  padding: 30px 40px;
+  text-align: center;
+}
+
+.caption {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 62%, var(--glass-tint));
+  text-shadow: var(--text-shadow, none);
+}
+
+.time {
+  font-size: 76px;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-shadow: var(--text-shadow, 0 0 32px color-mix(in srgb, var(--accent) 30%, transparent));
+}
+
+.ended {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--accent);
+  text-shadow: var(--text-shadow, none);
+}
+
+.ended[hidden] { display: none; }
+.time[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

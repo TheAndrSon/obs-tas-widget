@@ -101,8 +101,8 @@ export type Envelope<T = unknown> = {
   payload: T;
 };
 
-export type MaterialKind = 'none' | 'glass' | 'solid' | 'gradient' | 'frosted' | 'neon' | 'metal';
-export type BorderEffect = 'solid' | 'neon' | 'flicker' | 'pulse' | 'halo' | 'shimmer';
+export type MaterialKind = 'none' | 'glass' | 'stripes' | 'dots';
+export type BorderEffect = 'solid' | 'neon' | 'pulse';
 export type ParticleEffectType = 'none' | 'snow' | 'rise' | 'fall' | 'sparkle' | 'bubbles' | 'confetti';
 export type ParticleDirection = 'auto' | 'left' | 'right' | 'up' | 'down';
 
@@ -177,6 +177,8 @@ export type WidgetAppearance = {
   borderStyle?: BorderEffect;
   borderFlicker?: boolean;
   borderInterval?: number;
+  borderGlow?: number;
+  borderGlowColor?: string;
   shadow?: boolean;
   shadowStrength?: number;
   contentTransparency?: number;
@@ -197,6 +199,14 @@ export type WidgetAppearance = {
   priceBorderColor?: string;
   priceBorderEffect?: BorderEffect;
   priceBorderInterval?: number;
+};
+
+export type DesignPreset = {
+  id: string;
+  name: string;
+  widgetType: string;
+  config: WidgetAppearance;
+  createdAt: string;
 };
 
 export type TimerPublicState = {
@@ -403,6 +413,39 @@ export type AuctionLotView = AuctionLot & {
   count: number;
   contributors: AuctionContributor[];
   chance: number;
+};
+
+export type AuctionLotsState = {
+  name: string;
+  number: number;
+  active: boolean;
+  lots: AuctionLotView[];
+  total: number;
+  rowOpacity: number;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type AuctionTimerWidgetState = {
+  name: string;
+  remaining: number;
+  duration: number;
+  running: boolean;
+  active: boolean;
+  finished: boolean;
+  label: string;
+  endedText: string;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
+};
+
+export type AuctionRulesWidgetState = {
+  title: string;
+  text: string;
+  ordered: boolean;
+  fontSize: number;
+  panelBackground: boolean;
+  appearance: WidgetAppearance;
 };
 
 export type AuctionWinner = {

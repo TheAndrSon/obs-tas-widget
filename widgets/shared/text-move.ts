@@ -125,3 +125,9 @@ export function resetTextPositions(
   }
   window.parent?.postMessage({ type: 'preview-text-reset' }, '*');
 }
+
+export function clearTextPositions(bindings: MoveBinding[]): void {
+  for (const binding of bindings) {
+    binding.element.style.translate = '';
+  }
+}
