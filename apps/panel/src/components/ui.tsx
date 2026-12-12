@@ -208,7 +208,16 @@ export function Field({
 }
 
 export function TextInput({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...rest} className={`input ${className}`.trim()} />;
+  return (
+    <input
+      {...rest}
+      onDragStart={(event) => {
+        event.preventDefault();
+        rest.onDragStart?.(event);
+      }}
+      className={`input ${className}`.trim()}
+    />
+  );
 }
 
 export function NumberInput({
@@ -267,12 +276,22 @@ export function NumberInput({
         setFocused(false);
         commit();
       }}
+      onDragStart={(event) => event.preventDefault()}
     />
   );
 }
 
 export function TextArea({ className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...rest} className={`input textarea ${className}`.trim()} />;
+  return (
+    <textarea
+      {...rest}
+      onDragStart={(event) => {
+        event.preventDefault();
+        rest.onDragStart?.(event);
+      }}
+      className={`input textarea ${className}`.trim()}
+    />
+  );
 }
 
 export function Select({ className = '', children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
@@ -393,6 +412,7 @@ export function ColorField({
           aria-label={`${label}, HEX`}
           disabled={disabled}
           spellCheck={false}
+          onDragStart={(event) => event.preventDefault()}
           onChange={(event) => onChange(event.target.value)}
         />
       </div>

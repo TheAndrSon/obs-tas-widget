@@ -1,6 +1,7 @@
 import '../shared/appearance.css';
 import { applyPanelAppearance, type PanelAppearance } from '../shared/appearance';
 import { shouldApplyLiveState } from '../shared/design';
+import { applyTextPositions, enableTextMove } from '../shared/text-move';
 
 type Appearance = PanelAppearance;
 
@@ -22,6 +23,10 @@ type State = {
   markBorderColor: string;
   markOpacity: number;
   markDoneFill: boolean;
+  markBackground: boolean;
+  markBorder: boolean;
+  symbolOutlineWidth: number;
+  symbolOutlineColor: string;
   dimMode: 'unpassed' | 'passed' | 'none';
   rewardEffect: boolean;
   rewardDuration: number;
@@ -50,6 +55,7 @@ const token = location.pathname.split('/').filter(Boolean)[1] ?? '';
 
 const card = document.getElementById('card')!;
 const value = document.getElementById('value')!;
+const label = document.querySelector<HTMLElement>('.prize-head .label')!;
 const ghost = document.getElementById('ghost')!;
 const fill = document.getElementById('fill')!;
 const marksEl = document.getElementById('marks')!;
@@ -90,6 +96,10 @@ function applyAppearance(next: State): void {
     '--mark-done-opacity',
     next.dimMode === 'passed' ? String(next.markOpacity) : '1',
   );
+  root.setProperty('--mark-symbol-outline-width', `${next.symbolOutlineWidth ?? 0}px`);
+  root.setProperty('--mark-symbol-outline-color', next.symbolOutlineColor ?? '#FFFFFF');
+  marksEl.classList.toggle('no-mark-bg', next.markBackground === false);
+  marksEl.classList.toggle('no-mark-border', next.markBorder === false);
 
   if (next.markStyle === 'accent') {
     root.setProperty('--mark-bg', 'color-mix(in srgb, var(--accent) 24%, transparent)');
@@ -225,6 +235,14 @@ function render(next: State): void {
   const previousInterval = state?.interval ?? next.interval;
   state = next;
   applyAppearance(next);
+  applyTextPositions(
+    card,
+    [
+      { key: 'label', element: label },
+      { key: 'value', element: value },
+    ],
+    next.appearance,
+  );
   const pct = Math.min(100, (next.raised / next.max) * 100);
   value.textContent = `${formatAmount(next.raised)} / ${formatAmount(next.max)} ${symbol(next.currency)}`;
   ghost.style.width = `${pct}%`;
@@ -286,6 +304,10 @@ const PREVIEW_STATE: State = {
   markBorderColor: '#A78BFA',
   markOpacity: 0.32,
   markDoneFill: true,
+  markBackground: true,
+  markBorder: true,
+  symbolOutlineWidth: 0,
+  symbolOutlineColor: '#FFFFFF',
   dimMode: 'unpassed',
   rewardEffect: true,
   rewardDuration: 1,
@@ -344,9 +366,24 @@ if (isPreview) {
   connect();
 }
 
+let stopTextMove: (() => void) | null = null;
+function setTextMoveMode(enabled: boolean): void {
+  if (enabled) {
+    stopTextMove?.();
+    stopTextMove = enableTextMove(card, [
+      { key: 'label', element: label },
+      { key: 'value', element: value },
+    ]);
+  } else {
+    stopTextMove?.();
+    stopTextMove = null;
+  }
+}
+
 window.addEventListener('message', (event) => {
   const data = event.data as {
     type?: string;
+    enabled?: boolean;
     config?: {
       prize?: { interval?: number; max?: number; fillDuration?: number };
       appearance?: Appearance & {
@@ -362,6 +399,10 @@ window.addEventListener('message', (event) => {
         markBorderColor?: string;
         markOpacity?: number;
         markDoneFill?: boolean;
+        markBackground?: boolean;
+        markBorder?: boolean;
+        symbolOutlineWidth?: number;
+        symbolOutlineColor?: string;
         dimMode?: State['dimMode'];
         rewardEffect?: boolean;
         rewardDuration?: number;
@@ -372,6 +413,22 @@ window.addEventListener('message', (event) => {
       };
     };
   };
+  if (data?.type === 'text-move') {
+    setTextMoveMode(Boolean(data.enabled));
+    return;
+  }
+  if (data?.type === 'preview-progress') {
+    const ratio = Math.min(1, Math.max(0, Number((data as { ratio?: number }).ratio ?? 0)));
+    const base = state ?? PREVIEW_STATE;
+    const raised = Math.round(base.max * ratio * 100) / 100;
+    render({
+      ...base,
+      raised,
+      passed: Math.floor(raised / base.interval),
+      segmentPct: ratio === 1 ? 100 : ((raised % base.interval) / base.interval) * 100,
+    });
+    return;
+  }
   if (data?.type !== 'preview-config' || !data.config) return;
   const base = state ?? PREVIEW_STATE;
   const interval = Number(data.config.prize?.interval ?? base.interval) || base.interval;
@@ -395,6 +452,10 @@ window.addEventListener('message', (event) => {
     markBorderColor: appearance.markBorderColor ?? base.markBorderColor,
     markOpacity: Number(appearance.markOpacity ?? base.markOpacity),
     markDoneFill: appearance.markDoneFill ?? base.markDoneFill,
+    markBackground: appearance.markBackground ?? base.markBackground,
+    markBorder: appearance.markBorder ?? base.markBorder,
+    symbolOutlineWidth: Number(appearance.symbolOutlineWidth ?? base.symbolOutlineWidth),
+    symbolOutlineColor: appearance.symbolOutlineColor ?? base.symbolOutlineColor,
     dimMode: appearance.dimMode ?? base.dimMode,
     rewardEffect: appearance.rewardEffect ?? base.rewardEffect,
     rewardDuration: Number(appearance.rewardDuration ?? base.rewardDuration),

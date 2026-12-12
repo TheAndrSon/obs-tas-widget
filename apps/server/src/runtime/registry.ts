@@ -1,4 +1,4 @@
-import type { WidgetManifest, WidgetRecord } from '@obs-widgets/core';
+import type { Donation, WidgetManifest, WidgetRecord } from '@obs-widgets/core';
 import { DonateTimerRuntime } from './donateTimer.js';
 import type { RealtimeHub } from '../realtime.js';
 import type { JsonStore } from '../store.js';
@@ -27,7 +27,9 @@ export class RuntimeRegistry {
     const lookup = (id: string) => this.get(id);
 
     if (widget.type === 'donate-timer') {
-      runtime = new DonateTimerRuntime(widget, this.store, this.hub, manifest);
+      runtime = new DonateTimerRuntime(widget, this.store, this.hub, manifest, (donation) =>
+        this.creditDonation(donation, widget.id),
+      );
     } else if (widget.type === 'price-tag') {
       runtime = new PriceTagRuntime(widget, this.store, this.hub, manifest, lookup);
     } else if (widget.type === 'goal-bar') {
@@ -51,6 +53,22 @@ export class RuntimeRegistry {
 
   get(id: string): WidgetRuntime | undefined {
     return this.runtimes.get(id);
+  }
+
+  creditDonation(donation: Donation, originId: string): number {
+    const origin = this.store.getWidget(originId);
+    if (!origin) return 0;
+    const originRuntime = this.get(originId);
+    const originState = originRuntime?.publicState() as { currency?: string } | undefined;
+    const currency = typeof originState?.currency === 'string' ? originState.currency : 'RUB';
+    let credited = 0;
+    for (const widget of this.store.listWidgets(origin.userId)) {
+      if (widget.id === originId) continue;
+      const runtime = this.get(widget.id) ?? this.ensure(widget);
+      if (!runtime || typeof runtime.creditDonation !== 'function') continue;
+      if (runtime.creditDonation(donation, currency)) credited += 1;
+    }
+    return credited;
   }
 
   remove(id: string): void {

@@ -146,6 +146,15 @@
       "step": 1
     },
     {
+      "key": "wheel.lightOffset",
+      "type": "range",
+      "label": "Отступ огоньков от центра",
+      "default": 0,
+      "min": 0,
+      "max": 80,
+      "step": 1
+    },
+    {
       "key": "appearance.opaque",
       "type": "toggle",
       "label": "Плотный фон (материал)",

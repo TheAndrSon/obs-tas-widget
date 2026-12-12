@@ -43,6 +43,7 @@ type Database = {
     donationIds: string[];
     winner: AuctionWinner | null;
     timer: AuctionState['timer'];
+    rules: AuctionState['rules'];
     updatedAt: string;
   };
   auctionHistory: AuctionHistoryEntry[];
@@ -69,6 +70,11 @@ function defaultAuction(): Database['auction'] {
       endsAt: null,
       autoExtend: false,
       extendSeconds: 60,
+    },
+    rules: {
+      text: '',
+      ordered: false,
+      fontSize: 15,
     },
     updatedAt: new Date().toISOString(),
   };
@@ -189,6 +195,7 @@ export class JsonStore {
         autoExtend: false,
         extendSeconds: 60,
       };
+      db.auction.rules ??= { text: '', ordered: false, fontSize: 15 };
       db.auction.updatedAt ??= new Date().toISOString();
       db.auction.lots = db.auction.lots.map((lot) => ({
         ...lot,
@@ -595,6 +602,7 @@ export class JsonStore {
       total,
       winner: this.db.auction.winner,
       timer: this.auctionTimerView(),
+      rules: { ...this.db.auction.rules },
       updatedAt: this.db.auction.updatedAt,
     };
   }
@@ -667,6 +675,18 @@ export class JsonStore {
     this.db.auction.name = name.trim() || 'Аукцион';
     this.db.auction.updatedAt = new Date().toISOString();
     this.saveSoon();
+  }
+
+  updateAuctionRules(patch: Partial<AuctionState['rules']>): AuctionState['rules'] {
+    const rules = this.db.auction.rules;
+    if (typeof patch.text === 'string') rules.text = patch.text.slice(0, 8000);
+    if (typeof patch.ordered === 'boolean') rules.ordered = patch.ordered;
+    if (typeof patch.fontSize === 'number' && Number.isFinite(patch.fontSize)) {
+      rules.fontSize = Math.max(11, Math.min(32, Math.round(patch.fontSize)));
+    }
+    this.db.auction.updatedAt = new Date().toISOString();
+    this.saveSoon();
+    return { ...rules };
   }
 
   createAuctionLot(input: { title: string; description?: string; amount?: number; color?: string }): AuctionLot {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Rows3,
+  ScrollText,
   Settings2,
   Star,
   Trash2,
@@ -42,6 +43,7 @@ import {
   Select,
   StatusChip,
   Switch,
+  TextArea,
   useToast,
 } from '../components/ui';
 
@@ -101,6 +103,11 @@ export default function AuctionPage() {
   const [timerDraft, setTimerDraft] = useState('00:10:00');
   const [timerSettingsOpen, setTimerSettingsOpen] = useState(false);
   const [compactLots, setCompactLots] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rulesText, setRulesText] = useState('');
+  const [rulesOrdered, setRulesOrdered] = useState(false);
+  const [rulesFontSize, setRulesFontSize] = useState(15);
+  const [rulesSaving, setRulesSaving] = useState(false);
   const [lotDetailsId, setLotDetailsId] = useState<string | null>(null);
   const [spinSeconds, setSpinSeconds] = useState('6');
   const [spinSecondsEditing, setSpinSecondsEditing] = useState(false);
@@ -340,6 +347,42 @@ export default function AuctionPage() {
     if (next === 'wheel') params.set('view', 'wheel');
     else params.delete('view');
     setSearchParams(params, { replace: true });
+  };
+
+  const openRules = () => {
+    if (auction) {
+      setRulesText(auction.rules.text);
+      setRulesOrdered(auction.rules.ordered);
+      setRulesFontSize(auction.rules.fontSize);
+    }
+    setRulesOpen((open) => !open);
+  };
+
+  const saveRules = async () => {
+    setRulesSaving(true);
+    try {
+      const state = await api.setAuctionRules({
+        text: rulesText,
+        ordered: rulesOrdered,
+        fontSize: rulesFontSize,
+      });
+      setAuction(state);
+      toast('Правила аукциона сохранены');
+    } catch (reason) {
+      toast((reason as Error).message, 'error');
+    } finally {
+      setRulesSaving(false);
+    }
+  };
+
+  const insertRuleLine = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || !rulesOrdered) return;
+    event.preventDefault();
+    const lines = rulesText.split('\n');
+    const last = lines[lines.length - 1] ?? '';
+    const match = /^(\d+)\./.exec(last.trim());
+    const next = match ? Number(match[1]) + 1 : lines.filter((line) => line.trim()).length + 1;
+    setRulesText(`${rulesText}${rulesText.endsWith('\n') || rulesText === '' ? '' : '\n'}${next}. `);
   };
 
   const saveName = async () => {
@@ -702,6 +745,15 @@ export default function AuctionPage() {
               <div className="auction-toolbar-actions">
                 <Button
                   size="sm"
+                  variant={rulesOpen ? 'secondary' : 'ghost'}
+                  icon={<ScrollText size={14} />}
+                  aria-expanded={rulesOpen}
+                  onClick={openRules}
+                >
+                  Правила
+                </Button>
+                <Button
+                  size="sm"
                   variant={compactLots ? 'secondary' : 'ghost'}
                   icon={<Rows3 size={14} />}
                   aria-pressed={compactLots}
@@ -714,6 +766,61 @@ export default function AuctionPage() {
                 </Button>
               </div>
             </div>
+
+            {rulesOpen ? (
+              <section className="auction-rules" aria-label="Правила аукциона">
+                <div className="auction-rules-head">
+                  <strong>Правила аукциона</strong>
+                  <span>{rulesText.length} / 8000</span>
+                </div>
+                <TextArea
+                  rows={5}
+                  value={rulesText}
+                  maxLength={8000}
+                  placeholder="Напишите правила аукциона. Можно включить нумерацию."
+                  onChange={(event) => setRulesText(event.target.value)}
+                  onKeyDown={insertRuleLine}
+                  aria-label="Текст правил аукциона"
+                />
+                <div className="auction-rules-controls">
+                  <Switch
+                    checked={rulesOrdered}
+                    onChange={setRulesOrdered}
+                    label="Нумерация"
+                  />
+                  <label className="auction-rules-size">
+                    Размер текста
+                    <NumberInput
+                      min={11}
+                      max={32}
+                      value={rulesFontSize}
+                      onChange={setRulesFontSize}
+                      aria-label="Размер текста правил"
+                    />
+                  </label>
+                  <Button size="sm" variant="primary" loading={rulesSaving} onClick={() => void saveRules()}>
+                    Сохранить
+                  </Button>
+                </div>
+                {rulesText.trim() ? (
+                  <div className="auction-rules-preview" style={{ fontSize: `${rulesFontSize}px` }}>
+                    {rulesOrdered ? (
+                      <ol>
+                        {rulesText
+                          .split('\n')
+                          .map((line) => line.replace(/^\s*\d+[.)]\s*/, '').trim())
+                          .filter(Boolean)
+                          .map((line, index) => (
+                            <li key={`${index}-${line}`}>{line}</li>
+                          ))}
+                      </ol>
+                    ) : (
+                      rulesText
+                    )}
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
 
             {auction && auction.lots.length === 0 ? (
               <EmptyState

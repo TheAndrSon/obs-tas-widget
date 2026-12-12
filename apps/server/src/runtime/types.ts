@@ -1,4 +1,4 @@
-import type { WidgetManifest } from '@obs-widgets/core';
+import type { Donation, WidgetManifest } from '@obs-widgets/core';
 
 export type ActionResult =
   | { ok: true; state: unknown }
@@ -25,4 +25,5 @@ export interface WidgetRuntime {
   safeConfig(): Record<string, unknown>;
   applyAction(action: string, payload: Record<string, unknown>): Promise<ActionResult>;
   updateConfig(patch: Record<string, unknown>): Promise<RuntimeState>;
+  creditDonation?(donation: Donation, currency: string): boolean;
 }

@@ -8,6 +8,7 @@ export type SettingField =
   | (BaseSetting & { type: 'number'; default: number; min?: number; max?: number; step?: number })
   | (BaseSetting & { type: 'toggle'; default: boolean })
   | (BaseSetting & { type: 'image'; default: string })
+  | (BaseSetting & { type: 'media'; default: string })
   | (BaseSetting & { type: 'select'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'segmented'; default: string; options: SettingOption[] })
   | (BaseSetting & { type: 'range'; default: number; min: number; max: number; step: number })
@@ -100,12 +101,61 @@ export type Envelope<T = unknown> = {
   payload: T;
 };
 
+export type MaterialKind = 'none' | 'glass' | 'solid' | 'gradient' | 'frosted' | 'neon' | 'metal';
+export type BorderEffect = 'solid' | 'neon' | 'flicker' | 'pulse' | 'halo' | 'shimmer';
+export type ParticleEffectType = 'none' | 'snow' | 'rise' | 'fall' | 'sparkle' | 'bubbles' | 'confetti';
+export type ParticleDirection = 'auto' | 'left' | 'right' | 'up' | 'down';
+
+export type ParticleSettings = {
+  type: ParticleEffectType;
+  count: number;
+  speed: number;
+  sizeMin: number;
+  sizeMax: number;
+  opacity: number;
+  glow: number;
+  twinkle: number;
+  drift: number;
+  direction: ParticleDirection;
+  palette: string;
+  color1: string;
+  color2: string;
+  color3: string;
+};
+
+export type BarAppearance = {
+  fill: 'solid' | 'gradient' | 'image';
+  color1: string;
+  color2: string;
+  image: string;
+  imageX: number;
+  imageY: number;
+  imageOpacity: number;
+  glow: number;
+  glowColor: string;
+  animation: 'none' | 'pulse' | 'shimmer';
+  trackColor: string;
+  trackOpacity: number;
+};
+
+export type TimerTextAppearance = {
+  size: number;
+  captionSize: number;
+  priceSize: number;
+  colonColor: string;
+  colonSize: number;
+  color: string;
+  captionColor: string;
+  priceColor: string;
+};
+
 export type WidgetAppearance = {
   accent: string;
   text: string;
   glass: number;
   tint: string;
   tinted: boolean;
+  material?: MaterialKind;
   opaque?: boolean;
   gradient?: boolean;
   gradientTo?: string;
@@ -115,16 +165,38 @@ export type WidgetAppearance = {
   backgroundImageDim?: number;
   backgroundImageX?: number;
   backgroundImageY?: number;
+  backgroundVideo?: string;
+  backgroundVideoEnabled?: boolean;
+  backgroundVideoOpacity?: number;
+  backgroundVideoDim?: number;
+  backgroundVideoAlpha?: boolean;
+  backgroundVideoLoop?: boolean;
   radius?: number;
   borderWidth?: number;
   borderColor?: string;
-  borderStyle?: 'solid' | 'neon';
+  borderStyle?: BorderEffect;
   borderFlicker?: boolean;
+  borderInterval?: number;
   shadow?: boolean;
   shadowStrength?: number;
   contentTransparency?: number;
   barOutlineWidth?: number;
   barOutlineColor?: string;
+  barOutlineEffect?: 'solid' | 'neon' | 'pulse';
+  textFont?: string;
+  textShadow?: boolean;
+  textShadowColor?: string;
+  textShadowBlur?: number;
+  textShadowX?: number;
+  textShadowY?: number;
+  particles?: ParticleSettings;
+  bar?: BarAppearance;
+  timerText?: TimerTextAppearance;
+  textPositions?: Record<string, { x: number; y: number }>;
+  priceBorderWidth?: number;
+  priceBorderColor?: string;
+  priceBorderEffect?: BorderEffect;
+  priceBorderInterval?: number;
 };
 
 export type TimerPublicState = {
@@ -195,6 +267,10 @@ export type PrizeBarState = {
   markBorderColor: string;
   markOpacity: number;
   markDoneFill: boolean;
+  markBackground: boolean;
+  markBorder: boolean;
+  symbolOutlineWidth: number;
+  symbolOutlineColor: string;
   dimMode: 'unpassed' | 'passed' | 'none';
   rewardEffect: boolean;
   rewardDuration: number;
@@ -346,6 +422,12 @@ export type AuctionTimer = {
   extendSeconds: number;
 };
 
+export type AuctionRules = {
+  text: string;
+  ordered: boolean;
+  fontSize: number;
+};
+
 export type AuctionState = {
   active: boolean;
   name: string;
@@ -357,6 +439,7 @@ export type AuctionState = {
   total: number;
   winner: AuctionWinner | null;
   timer: AuctionTimer;
+  rules: AuctionRules;
   updatedAt: string;
 };
 

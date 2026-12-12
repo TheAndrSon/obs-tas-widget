@@ -40,6 +40,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
   private readonly store: JsonStore;
   private readonly hub: RealtimeHub;
   private readonly manifest: WidgetManifest;
+  private readonly onDonation?: (donation: Donation) => number;
   private state: TimerState;
 
   private tickTimer: NodeJS.Timeout | null = null;
@@ -49,11 +50,18 @@ export class DonateTimerRuntime implements WidgetRuntime {
   private lastBroadcast = 0;
   private dirty = false;
 
-  constructor(widget: WidgetRecord, store: JsonStore, hub: RealtimeHub, manifest: WidgetManifest) {
+  constructor(
+    widget: WidgetRecord,
+    store: JsonStore,
+    hub: RealtimeHub,
+    manifest: WidgetManifest,
+    onDonation?: (donation: Donation) => number,
+  ) {
     this.widget = widget;
     this.store = store;
     this.hub = hub;
     this.manifest = manifest;
+    this.onDonation = onDonation;
 
     const raw = (widget.state ?? {}) as Partial<TimerState>;
     this.state = {
@@ -155,7 +163,16 @@ export class DonateTimerRuntime implements WidgetRuntime {
       priceBackground: this.bool('appearance.priceBackground', true),
       priceOpacity: this.number('appearance.priceOpacity', 0.35),
       priceTint: this.string('appearance.priceTint', '#17121F'),
-      captionSize: this.number('appearance.captionSize', 15),
+      captionSize: Math.min(
+        26,
+        Math.max(
+          8,
+          this.number(
+            'appearance.timerText.captionSize',
+            this.number('appearance.captionSize', 15),
+          ),
+        ),
+      ),
       panelBackground: this.bool('appearance.background', true),
       donationOverlay: this.bool('appearance.donationOverlay', true),
       donationHold: this.number('appearance.donationHold', 2.7),
@@ -278,9 +295,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
     donation?: Donation;
     error?: string;
   }> {
-    if (!this.bool('donations.enabled', true)) {
-      return { ok: false, error: 'Приём донатов остановлен' };
-    }
+    const enabled = this.bool('donations.enabled', true);
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       return { ok: false, error: 'Сумма должна быть больше нуля' };
@@ -297,19 +312,21 @@ export class DonateTimerRuntime implements WidgetRuntime {
     const price = this.state.currentPrice > 0 ? this.state.currentPrice : this.number('price.base', 50);
     const seconds = Math.round((amountBase / price) * 60);
 
-    if (seconds <= 0) {
+    if (enabled && seconds <= 0) {
       return { ok: false, error: 'Донат не добавляет время при текущей цене' };
     }
 
-    const wasEnded = this.state.remaining <= 0;
-    this.state.remaining += seconds;
-    if (this.maxSeconds > 0) {
-      this.state.remaining = Math.min(this.state.remaining, this.maxSeconds);
+    if (enabled) {
+      const wasEnded = this.state.remaining <= 0;
+      this.state.remaining += seconds;
+      if (this.maxSeconds > 0) {
+        this.state.remaining = Math.min(this.state.remaining, this.maxSeconds);
+      }
+      if (wasEnded) {
+        this.state.paused = false;
+      }
+      this.state.goalRaised = Math.round((this.state.goalRaised + amountBase) * 100) / 100;
     }
-    if (wasEnded) {
-      this.state.paused = false;
-    }
-    this.state.goalRaised = Math.round((this.state.goalRaised + amountBase) * 100) / 100;
 
     const donation = this.store.addDonation({
       widgetId: this.widget.id,
@@ -330,25 +347,34 @@ export class DonateTimerRuntime implements WidgetRuntime {
       occurredAt: input.occurredAt ?? new Date().toISOString(),
     });
 
-    const payload: DonationEventPayload = {
-      donationId: donation.id,
-      source: donation.provider,
-      sourceId: donation.externalId,
-      name: donation.donorName,
-      amount: donation.amount,
-      currency: donation.currency,
-      amountBase: donation.amountBase,
-      message: donation.message,
-      seconds: donation.secondsAwarded,
-      counted: true,
-      occurredAt: donation.occurredAt,
-    };
+    const credited = this.onDonation?.(donation) ?? 0;
 
-    this.store.addEvent(this.widget.id, 'donation', payload);
-    this.emit('donation', payload);
-    this.broadcastState(true);
-    this.dirty = true;
-    await this.saveState();
+    if (enabled) {
+      const payload: DonationEventPayload = {
+        donationId: donation.id,
+        source: donation.provider,
+        sourceId: donation.externalId,
+        name: donation.donorName,
+        amount: donation.amount,
+        currency: donation.currency,
+        amountBase: donation.amountBase,
+        message: donation.message,
+        seconds: donation.secondsAwarded,
+        counted: true,
+        occurredAt: donation.occurredAt,
+      };
+
+      this.store.addEvent(this.widget.id, 'donation', payload);
+      this.emit('donation', payload);
+      this.broadcastState(true);
+      this.dirty = true;
+      await this.saveState();
+    }
+
+    if (!enabled && credited === 0) {
+      return { ok: false, donation, error: 'Приём донатов остановлен' };
+    }
+
     return { ok: true, donation };
   }
 
@@ -357,8 +383,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
     if (!donation || donation.widgetId !== this.widget.id) {
       return { ok: false, error: { code: 'NOT_FOUND', message: 'Донат не найден' } };
     }
-    const updated = this.store.incrementReplay(donationId);
-    const payload = {
+    this.emit('donation-replay', {
       donationId: donation.id,
       source: donation.provider,
       sourceId: donation.externalId,
@@ -371,11 +396,7 @@ export class DonateTimerRuntime implements WidgetRuntime {
       counted: false,
       occurredAt: donation.occurredAt,
       replayOf: donation.id,
-      replayCount: updated?.replayCount ?? donation.replayCount + 1,
-    };
-    this.store.addEvent(this.widget.id, 'donation-replay', payload);
-    this.emit('donation-replay', payload);
-    await this.store.persist();
+    });
     return { ok: true, state: this.publicState() };
   }
 
